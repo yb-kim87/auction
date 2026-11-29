@@ -163,6 +163,13 @@ export function CrawlerDailyJobTab() {
     updateSchedule({ presets: next });
   }
 
+  function toggleAlertPreset(name: string) {
+    const current = schedule?.alertPresets ?? [];
+    updateSchedule({
+      alertPresets: current.includes(name) ? current.filter((n) => n !== name) : [...current, name],
+    });
+  }
+
   function toggleExcludeWeekday(day: number) {
     const current = schedule?.excludeWeekdays ?? [];
     const next = current.includes(day)
@@ -265,6 +272,8 @@ export function CrawlerDailyJobTab() {
         {schedule.enabled !== savedSchedule?.enabled ||
         schedule.time !== savedSchedule?.time ||
         schedule.repeatDaily !== savedSchedule?.repeatDaily ||
+        JSON.stringify((schedule.alertPresets ?? []).slice().sort()) !==
+          JSON.stringify((savedSchedule?.alertPresets ?? []).slice().sort()) ||
         JSON.stringify((schedule.excludeWeekdays ?? []).slice().sort()) !==
           JSON.stringify((savedSchedule?.excludeWeekdays ?? []).slice().sort())
           ? "변경된 내용이 있습니다 — 아래 \"설정 저장\"을 눌러야 반영됩니다."
@@ -354,6 +363,19 @@ export function CrawlerDailyJobTab() {
                   >
                     {labelFor(id)}
                   </span>
+                  {id !== TODAY_BID_DATE_PRESET_ID && (
+                    <label
+                      className="flex items-center gap-1 text-xs text-muted-foreground shrink-0 cursor-pointer"
+                      title="이 조건으로 새 물건이 등록되면 텔레그램으로 물건 목록을 보냅니다"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={(schedule.alertPresets ?? []).includes(id)}
+                        onChange={() => toggleAlertPreset(id)}
+                      />
+                      신규 알림
+                    </label>
+                  )}
                   <button
                     type="button"
                     onClick={() => movePreset(index, -1)}
