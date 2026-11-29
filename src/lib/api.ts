@@ -1731,6 +1731,7 @@ export type CrawlerSearchConfig = {
   regionDnCd?: string;
   regionAdrPlural?: string;
   addressKeyword?: string;
+  addressKeywordType?: string;
   minPriceMin?: string;
   minPriceMax?: string;
   minPricePctMin?: string;

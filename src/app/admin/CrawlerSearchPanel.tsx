@@ -1040,6 +1040,15 @@ export function CrawlerSearchPanel({
                 >
                   + 주소 추가
                 </button>
+                <select
+                  value={search.addressKeywordType ?? "0"}
+                  onChange={(e) => setSearch({ ...search, addressKeywordType: e.target.value })}
+                  className="px-3 py-2 border border-border rounded-sm bg-card"
+                >
+                  <option value="0">선택</option>
+                  <option value="1">건물명</option>
+                  <option value="2">지번</option>
+                </select>
                 <input
                   value={search.addressKeyword ?? ""}
                   onChange={(e) => setSearch({ ...search, addressKeyword: e.target.value })}
