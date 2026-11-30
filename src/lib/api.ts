@@ -1543,6 +1543,8 @@ export type RecommendationFilters = {
   rightsKeyword?: string[];
   /** 키워드 검색 범위 — table(임차현황표, 기본) / memo([기타사항] 메모) / all(글 전체). */
   rightsScope?: "table" | "memo" | "all";
+  /** true면 키워드를 가진 임차인 중 대항력(전입일 < 말소기준일)이 있는 임차인이 있는 물건만. */
+  rightsOpposable?: boolean;
   /** 전용면적(㎡) 범위 필터. */
   minArea?: number;
   maxArea?: number;
@@ -1611,6 +1613,7 @@ export async function fetchRecommendations(
   if (filters?.rightsKeyword && filters.rightsKeyword.length > 0)
     query.set("rightsKeyword", filters.rightsKeyword.join(","));
   if (filters?.rightsScope) query.set("rightsScope", filters.rightsScope);
+  if (filters?.rightsOpposable) query.set("rightsOpposable", "true");
   if (filters?.minArea != null) query.set("minArea", String(filters.minArea));
   if (filters?.maxArea != null) query.set("maxArea", String(filters.maxArea));
   if (filters?.tradingYears != null) query.set("tradingYears", String(filters.tradingYears));

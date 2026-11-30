@@ -115,6 +115,8 @@ type RecommendFilters = {
   rightsKeyword: string[];
   /** 키워드 검색 범위: 임차현황표(기본) / 메모 / 글 전체. */
   rightsScope: "table" | "memo" | "all";
+  /** 키워드를 가진 임차인 중 대항력 있는 임차인이 있는 물건만. */
+  rightsOpposable: boolean;
   minArea: string;
   maxArea: string;
   /** "N개년 실거래 개수" 필터(사용자 요청, 2026-08-10) — 예: 1개년+10
@@ -132,6 +134,7 @@ const EMPTY_RECOMMEND_FILTERS: RecommendFilters = {
   strategyLabel: [],
   rightsKeyword: [],
   rightsScope: "table",
+  rightsOpposable: false,
   minArea: "",
   maxArea: "",
   tradingYears: "",
@@ -158,6 +161,7 @@ function toApiFilters(
   strategyLabel?: string[];
   rightsKeyword?: string[];
   rightsScope?: "table" | "memo" | "all";
+  rightsOpposable?: boolean;
   minArea?: number;
   maxArea?: number;
   tradingYears?: number;
@@ -179,6 +183,7 @@ function toApiFilters(
     strategyLabel: filters.strategyLabel.length > 0 ? filters.strategyLabel : undefined,
     rightsKeyword: filters.rightsKeyword.length > 0 ? filters.rightsKeyword : undefined,
     rightsScope: filters.rightsKeyword.length > 0 ? filters.rightsScope : undefined,
+    rightsOpposable: filters.rightsKeyword.length > 0 && filters.rightsOpposable ? true : undefined,
     minArea: filters.minArea ? Number(filters.minArea) || undefined : undefined,
     maxArea: filters.maxArea ? Number(filters.maxArea) || undefined : undefined,
     // 두 값이 모두 있어야 서버가 실제로 필터링한다(둘 중 하나만 있으면
@@ -374,6 +379,7 @@ function RecommendFilterModal({
   const [strategyLabel, setStrategyLabel] = useState(filters.strategyLabel);
   const [rightsKeyword, setRightsKeyword] = useState(filters.rightsKeyword);
   const [rightsScope, setRightsScope] = useState(filters.rightsScope);
+  const [rightsOpposable, setRightsOpposable] = useState(filters.rightsOpposable);
   const [minArea, setMinArea] = useState(filters.minArea);
   const [maxArea, setMaxArea] = useState(filters.maxArea);
   const [tradingYears, setTradingYears] = useState(filters.tradingYears);
@@ -516,6 +522,20 @@ function RecommendFilterModal({
                     : "표와 메모, 등기 권리내역까지 글 전체에서 찾습니다."}
               </p>
               <RightsKeywordPicker selected={rightsKeyword} onChange={setRightsKeyword} />
+              <label className="flex items-start gap-2 pt-1 text-[13px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rightsOpposable}
+                  onChange={(e) => setRightsOpposable(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="font-medium">대항력 있는 임차인만</span>
+                  <span className="block text-[12px] text-muted-foreground">
+                    위 키워드(예: 미상)를 가진 임차인 중, 전입일이 말소기준일보다 빠른 임차인이 있는 물건만 보여줍니다.
+                  </span>
+                </span>
+              </label>
             </div>
           )}
 
@@ -559,6 +579,7 @@ function RecommendFilterModal({
               setStrategyLabel([]);
               setRightsKeyword([]);
               setRightsScope("table");
+              setRightsOpposable(false);
               setMinArea("");
               setMaxArea("");
               setTradingYears("");
@@ -580,6 +601,7 @@ function RecommendFilterModal({
                 strategyLabel,
                 rightsKeyword,
                 rightsScope,
+                rightsOpposable,
                 minArea,
                 maxArea,
                 tradingYears,
