@@ -521,7 +521,8 @@ export function RedevelopmentEditMapView({
       for (const a of auctions) {
         // 낙찰 여부는 낙찰가(salePrice) 유무로 본다 — 매각결정기일·허가·지급기한·배당 단계가 모두 낙찰가를 가진다.
         const sold = (a.salePrice ?? 0) > 0;
-        if (auctionScope === "active" && sold) continue;
+        // "진행"은 낙찰·종결(취하 등)·변경처럼 진행에서 빠진 물건을 모두 뺀다 — 이런 물건은 "전체"에서만 보인다.
+        if (auctionScope === "active" && (sold || a.isClosedCase || offAuctionState(a.caseState))) continue;
         if (auctionScope === "sold" && !sold) continue;
         // 진행중은 현재 최저가, 낙찰은 낙찰가를 보여 주고 감정가 대비 %를 뱃지로 단다.
         const won = sold ? a.salePrice : a.minPrice || a.salePrice || a.appraisedValue;
