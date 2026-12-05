@@ -1141,10 +1141,7 @@ export function RedevelopmentEditResearchPanel({
                         </td>
                         <td className="border-b border-border px-2 py-2">
                           {r.kind === "경매물건" && r.auctionNo && (
-                            <span className="mb-0.5 block whitespace-nowrap font-bold text-slate-800 dark:text-slate-100">
-                              {r.auctionNo}
-                              {r.risk && <span className={`ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[11px] font-bold ${r.risk.className}`} title={r.risk.title}>{r.risk.label}</span>}
-                            </span>
+                            <span className="mb-0.5 block whitespace-nowrap font-bold text-slate-800 dark:text-slate-100">{r.auctionNo}</span>
                           )}
                           {r.href ? (
                             <a
@@ -1167,6 +1164,11 @@ export function RedevelopmentEditResearchPanel({
                               title="같은 지번 · 같은 공시가 · 면적 ±1㎡ — 같은 호를 여러 중개사가 올린 것으로 보고 묶었습니다. 행을 펼치면 매물별로 보입니다."
                             >
                               같은 호 추정 ×{r.group.length}
+                            </span>
+                          )}
+                          {r.risk && (
+                            <span className={`mt-1 block w-fit max-w-full whitespace-normal break-keep rounded px-1.5 py-0.5 text-[11px] font-bold leading-snug ${r.risk.className}`} title={r.risk.title}>
+                              {r.risk.label}
                             </span>
                           )}
                           {r.kind === "호가" && r.typeName && (
