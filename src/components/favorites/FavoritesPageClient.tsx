@@ -25,6 +25,7 @@ import {
 import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { RecommendCard, type LoanInfo } from "@/components/RecommendCard";
 import { CaseStateBadge } from "@/components/CaseStateBadge";
+import { BidCalendar } from "@/components/favorites-calendar/BidCalendar";
 import { FavoriteListTable, type FavoriteListSection } from "@/components/favorites/FavoriteListTable";
 import { formatWonShort, parseMoneyToWon } from "@/lib/investment-money";
 import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
@@ -32,6 +33,7 @@ import { AccountNavLink } from "@/components/AccountNavLink";
 import { useProfileStore } from "@/store/useProfileStore";
 
 const UNCATEGORIZED = "미분류";
+type MyTab = "favorites" | "recent" | "plans" | "assignments" | "calendar";
 const CARD_GRID = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
 const LAYOUT_KEY = "coachpick-favorites-layout";
 
@@ -199,9 +201,9 @@ export function FavoritesPageClient() {
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   // 탭은 주소(?tab=)로 정한다 — 상단 "관심물건·최근물건" 바로가기는 이 화면에 있을 때도 눌린다.
   const tabParam = useSearchParams().get("tab");
-  const activeTab: "favorites" | "recent" | "plans" | "assignments" =
-    tabParam === "recent" || tabParam === "plans" || tabParam === "assignments" ? tabParam : "favorites";
-  const setActiveTab = (tab: "favorites" | "recent" | "plans" | "assignments") =>
+  const activeTab: MyTab =
+    tabParam === "recent" || tabParam === "plans" || tabParam === "assignments" || tabParam === "calendar" ? tabParam : "favorites";
+  const setActiveTab = (tab: MyTab) =>
     router.replace(`/favorites?tab=${tab}`, { scroll: false });
   const [favoriteView, setFavoriteView] = useState<"date" | "category">("date");
   // 카드/리스트 선택은 다음에 들어와도 유지한다.
@@ -480,9 +482,13 @@ export function FavoritesPageClient() {
             >
               <ClipboardList size={14} /> 과제제출 <span className="opacity-75">{assignments.length}</span>
             </button>
-            <Link href="/favorites/calendar" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-secondary">
+            <button
+              type="button"
+              onClick={() => setActiveTab("calendar")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${activeTab === "calendar" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+            >
               <Calendar size={14} /> 입찰 달력
-            </Link>
+            </button>
           </div>
         </div>
 
@@ -490,6 +496,14 @@ export function FavoritesPageClient() {
           <div className="rounded-sm border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
             불러오는 중...
           </div>
+        ) : activeTab === "calendar" ? (
+          <BidCalendar
+            onOpen={(item) => {
+              setSelectedItemModalTab("info");
+              setOpenAssignmentEditor(false);
+              setSelectedItem(item);
+            }}
+          />
         ) : activeTab === "favorites" ? (
           favorites.length === 0 ? (
           <div className="rounded-sm border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">

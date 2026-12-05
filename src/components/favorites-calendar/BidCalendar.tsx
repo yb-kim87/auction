@@ -1,36 +1,21 @@
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, CalendarDays, FileText, Heart, ClipboardCheck, LogOut } from "lucide-react";
-import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
-import { AccountNavLink } from "@/components/AccountNavLink";
-import { clearAuthCookie } from "@/lib/auth";
+import { ChevronLeft, ChevronRight, FileText, Heart, ClipboardCheck } from "lucide-react";
 import {
   fetchAuctionsByIds,
   fetchFavorites,
   fetchMyBidPlans,
   fetchAssignments,
-  logoutUser,
-  type BidPlanWithAuction,
-  type FavoriteItem,
-  type AuctionAssignment,
 } from "@/lib/api";
 import type { AuctionItem } from "@/types/auction";
-import { useProfileStore } from "@/store/useProfileStore";
 
 type Filter = "all" | "favorite" | "plan" | "assignment";
 const pad = (n: number) => String(n).padStart(2, "0");
 const keyOf = (value?: string | null) => value ? value.trim().slice(0, 10).replaceAll("/", "-").replaceAll(".", "-") : "";
 const dday = (value: string) => Math.ceil((new Date(`${value}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
 
-export function BidCalendarPageClient() {
-  const router = useRouter();
-  const profile = useProfileStore((s) => s.profile);
-  const fetchProfile = useProfileStore((s) => s.fetchProfile);
-  const clearProfile = useProfileStore((s) => s.clearProfile);
+/** "내 물건"의 입찰 달력 탭. */
+export function BidCalendar({ onOpen }: { onOpen: (item: AuctionItem) => void }) {
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const favoritesQuery = useQuery({ queryKey: ["favorites"], queryFn: fetchFavorites });
   const plansQuery = useQuery({ queryKey: ["my-bid-plans"], queryFn: fetchMyBidPlans });
@@ -57,24 +42,6 @@ export function BidCalendarPageClient() {
   const [selected, setSelected] = useState<string | null>(null);
   const loading = favoritesQuery.isPending || plansQuery.isPending || assignmentsQuery.isPending;
 
-  const isAdmin = profile?.role === "admin";
-  const isConsultant = profile?.role === "consultant";
-
-  useEffect(() => {
-    fetchProfile().catch(() => {});
-  }, [fetchProfile]);
-
-  const handleLogout = async () => {
-    try {
-      await logoutUser();
-    } catch {
-      // ignore
-    }
-    clearAuthCookie();
-    clearProfile();
-    router.replace("/login");
-  };
-
   const favoriteIds = useMemo(() => new Set(favorites.map(x => x.auctionId)), [favorites]);
   const planById = useMemo(() => new Map(plans.map(x => [x.auctionId, x])), [plans]);
   const assignmentById = useMemo(() => new Map(assignments.map(x => [x.auctionId, x])), [assignments]);
@@ -92,53 +59,12 @@ export function BidCalendarPageClient() {
   const selectedEvents = events.filter(x => keyOf(x.bidDate) === selected);
 
   return (
-    <>
-      <AppHeader
-        maxWidth="1400"
-        nav={
-          <>
-            <Link href="/" className={HEADER_BTN}>
-              추천 물건
-            </Link>
-            <Link href="/search" className={HEADER_BTN}>
-              전체 검색
-            </Link>
-            {isConsultant && (
-              <Link href="/consultant" className={HEADER_BTN}>
-                컨설턴트
-              </Link>
-            )}
-            <span className={HEADER_TAB_ACTIVE}>내 물건</span>
-            <div className={HEADER_NAV_TRAILING}>
-              <Link
-                href="/courses/my"
-                className={`${HEADER_BTN} border border-primary/20 bg-primary/5 text-primary hover:bg-primary/10`}
-              >
-                강의실
-              </Link>
-              {isAdmin && (
-                <Link href="/admin" className={HEADER_BTN}>
-                  관리자
-                </Link>
-              )}
-              <AccountNavLink name={profile?.name} />
-              <button type="button" onClick={handleLogout} className={HEADER_BTN}>
-                <LogOut size={16} />
-                로그아웃
-              </button>
-            </div>
-          </>
-        }
-      />
-      <main className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6">
+    <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold"><CalendarDays className="text-primary" />입찰 달력</h1>
-            <p className="mt-1 text-sm text-muted-foreground">관심물건, 입찰계획, 과제제출의 입찰일을 한눈에 확인하세요.</p>
-          </div>
+          <p className="text-sm text-muted-foreground">관심물건, 입찰계획, 과제제출의 입찰일을 한눈에 확인하세요.</p>
           <div className="flex gap-2">
             {([['all', '전체'], ['favorite', '관심물건'], ['plan', '입찰계획'], ['assignment', '과제제출']] as const).map(([v, l]) => (
-              <button key={v} onClick={() => setFilter(v)} className={`rounded-lg border px-3 py-2 text-sm ${filter === v ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>{l}</button>
+              <button key={v} onClick={() => setFilter(v)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${filter === v ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -179,7 +105,7 @@ export function BidCalendarPageClient() {
                   const assignment = assignmentById.get(item.id);
                   const n = dday(keyOf(item.bidDate));
                   return (
-                    <article key={item.id} className="rounded-xl border p-4">
+                    <article key={item.id} role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(item); }} className="cursor-pointer rounded-xl border p-4 hover:bg-secondary/30">
                       <div className="flex items-center justify-between">
                         <b>{item.auctionNo}</b>
                         <span className={n <= 1 ? 'text-red-500' : 'text-primary'}>{n < 0 ? '종료' : n === 0 ? '오늘 입찰' : `D-${n}`}</span>
@@ -198,7 +124,6 @@ export function BidCalendarPageClient() {
             )}
           </section>
         )}
-      </main>
-    </>
+    </div>
   );
 }
