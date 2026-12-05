@@ -28,6 +28,7 @@ import {
 } from "@/lib/investment-criteria";
 import { InvestmentRecommendPanel } from "@/components/InvestmentRecommendPanel";
 import type { AuctionItem, UserProfile } from "@/types/auction";
+import { useRedevelopmentTab } from "@/components/useRedevelopmentTab";
 import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { AuctionChangeHistoryModal } from "@/components/AuctionChangeHistoryModal";
 import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
@@ -96,6 +97,7 @@ export function SearchPageClient() {
   const favoriteIds = useMemo(() => new Set(favoriteIdsQuery.data ?? []), [favoriteIdsQuery.data]);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [selectedItem, setSelectedItem] = useState<AuctionItem | null>(null);
+  const redevelopmentTab = useRedevelopmentTab(selectedItem?.id, isAdmin);
   const detailOpenedAtRef = useRef<number | null>(null);
   const impressionLoggedIdsRef = useRef<Set<string>>(new Set());
   const [historyItem, setHistoryItem] = useState<AuctionItem | null>(null);
@@ -822,6 +824,7 @@ export function SearchPageClient() {
 
       <AuctionDetailModal
         item={selectedItem}
+        extraTab={redevelopmentTab}
         onClose={() => {
           if (selectedItem && detailOpenedAtRef.current != null) {
             const durationSeconds = Math.round(

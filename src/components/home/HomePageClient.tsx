@@ -23,6 +23,7 @@ import {
 import { useProfileStore } from "@/store/useProfileStore";
 import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
 import { AccountNavLink } from "@/components/AccountNavLink";
+import { useRedevelopmentTab } from "@/components/useRedevelopmentTab";
 import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { CaseStateBadge } from "@/components/CaseStateBadge";
 import { InvestmentInfoSection } from "@/components/InvestmentInfoSection";
@@ -1190,6 +1191,7 @@ export function HomePageClient() {
   const [showWelcomeGuide, setShowWelcomeGuide] = useState(false);
 
   const isAdmin = profile?.role === "admin";
+  const redevelopmentTab = useRedevelopmentTab(selectedItem?.id, isAdmin);
   const isConsultant = profile?.role === "consultant";
 
   useEffect(() => {
@@ -1705,6 +1707,7 @@ export function HomePageClient() {
 
       <AuctionDetailModal
         item={selectedItem}
+        extraTab={redevelopmentTab}
         onClose={() => setSelectedItem(null)}
         editable={false}
         isAdmin={isAdmin}

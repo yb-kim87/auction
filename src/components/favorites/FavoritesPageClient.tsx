@@ -22,6 +22,7 @@ import {
   type BidPlanWithAuction,
   type AuctionAssignment,
 } from "@/lib/api";
+import { useRedevelopmentTab } from "@/components/useRedevelopmentTab";
 import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { RecommendCard, type LoanInfo } from "@/components/RecommendCard";
 import { CaseStateBadge } from "@/components/CaseStateBadge";
@@ -229,6 +230,7 @@ export function FavoritesPageClient() {
   });
 
   const isAdmin = profile?.role === "admin";
+  const redevelopmentTab = useRedevelopmentTab(selectedItem?.id, isAdmin);
   const isConsultant = profile?.role === "consultant";
 
   useEffect(() => {
@@ -704,6 +706,7 @@ export function FavoritesPageClient() {
 
       <AuctionDetailModal
         item={selectedItem}
+        extraTab={redevelopmentTab}
         onClose={() => setSelectedItem(null)}
         editable={false}
         isAdmin={isAdmin}
