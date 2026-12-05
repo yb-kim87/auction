@@ -243,6 +243,8 @@ type Row = {
   lastSeen?: string;
   /** 경매물건 중 낙찰가가 있는 것(낙찰) — 분류 뱃지를 "낙찰"로 표시한다. */
   soldAuction?: boolean;
+  /** 사건상태 "변경"(다음 입찰일 미정)인 미낙찰 경매 — 진행 물건과 구분해 표시한다. */
+  changedAuction?: boolean;
   /** 같은 구역 현재 호가를 반영해 역산한 예상 매도가(낙찰 경매 비교용). */
   expectedSale?: number | null;
   /** 경매 줄: 이 구역의 예상 구역갭(분석값 또는 직접 입력)과 그 설명. */
@@ -519,6 +521,7 @@ export function RedevelopmentEditResearchPanel({
           soldGap: null,
           cancelled: false,
           soldAuction: isSold,
+          changedAuction: !isSold && a.caseState?.trim() === "변경",
           expectedSale: ac.jeonse != null && zoneGap != null ? ac.jeonse + zoneGap : null,
           expectedGap: zoneGap,
           expectedGapNote: zoneGapNote,
@@ -535,6 +538,7 @@ export function RedevelopmentEditResearchPanel({
         auctionPricePct: t.appraisedValue > 0 && (((t.salePrice ?? 0) > 0 ? t.salePrice : t.minPrice) ?? 0) > 0 ? Math.round((((t.salePrice ?? 0) > 0 ? t.salePrice : t.minPrice) as number) / t.appraisedValue * 100) : null,
         date: (t.bidDate ?? "").replace(/-/g, "."),
         soldAuction: (t.salePrice ?? 0) > 0,
+        changedAuction: !((t.salePrice ?? 0) > 0) && (relatedZoneAuctions.find((a) => a.id === t.id)?.caseState ?? auctionItemById.get(t.id)?.caseState)?.trim() === "변경",
         floor: [t.floor ? `${t.floor}층` : "", t.ho ? `${t.ho}호` : ""].filter(Boolean).join(" "),
         area: t.exclusiveArea,
         land: t.landShare,
@@ -1121,7 +1125,7 @@ export function RedevelopmentEditResearchPanel({
                               <ThumbsDown size={17} className="fill-current" />
                             </span>
                           )}
-                          <span className={`whitespace-nowrap rounded px-1.5 py-0.5 font-semibold ${r.kind === "경매물건" && r.soldAuction ? "bg-red-700 text-white" : kindTone[r.kind]}`}>{r.kind === "경매물건" && r.soldAuction ? "낙찰" : kindLabel[r.kind]}</span>
+                          <span className={`whitespace-nowrap rounded px-1.5 py-0.5 font-semibold ${r.kind === "경매물건" && r.soldAuction ? "bg-red-700 text-white" : r.changedAuction ? "bg-blue-600 text-white" : kindTone[r.kind]}`}>{r.kind === "경매물건" && r.soldAuction ? "낙찰" : r.changedAuction ? "변경" : kindLabel[r.kind]}</span>
                           {r.gone && (
                             <span className="mt-1 block whitespace-nowrap rounded bg-gray-500 px-1.5 py-0.5 text-[10px] font-semibold text-white" title={r.lastSeen ? `마지막 확인 ${r.lastSeen}` : undefined}>
                               사라짐{r.lastSeen ? ` ${r.lastSeen}` : ""}
@@ -1161,10 +1165,10 @@ export function RedevelopmentEditResearchPanel({
                           )}
                         </td>
                         <td className="border-b border-border px-2 py-2 tabular-nums">
-                          {r.date}
-                          {r.date && (
-                            <span className={`block text-[10px] font-normal ${r.kind === "경매물건" && r.soldAuction ? "text-red-600" : "text-muted-foreground"}`}>
-                              {r.kind === "경매물건" ? (r.soldAuction ? "낙찰일" : "입찰일") : r.kind === "실거래" ? "거래일" : "확인일"}
+                          <span className={r.changedAuction ? "text-muted-foreground line-through" : ""}>{r.date}</span>
+                          {(r.date || r.changedAuction) && (
+                            <span className={`block text-[10px] font-normal ${r.kind === "경매물건" && r.soldAuction ? "text-red-600" : r.changedAuction ? "font-bold text-blue-600" : "text-muted-foreground"}`}>
+                              {r.changedAuction ? "변경 · 입찰일 미정" : r.kind === "경매물건" ? (r.soldAuction ? "낙찰일" : "입찰일") : r.kind === "실거래" ? "거래일" : "확인일"}
                             </span>
                           )}
                         </td>
@@ -1197,7 +1201,7 @@ export function RedevelopmentEditResearchPanel({
                         <td className="border-b border-border px-2 py-2 text-right tabular-nums">{man(r.jeonse)}</td>
                         {/* 호가와 실매도를 한 칸에 두고 줄 배경색·왼쪽 띠로 구분(호가=초록, 실거래=노랑, 경매물건=회색). 갭도 한 칸(구역갭) — 호가 줄은 호가−전세가, 실거래 줄은 실거래−전세가. */}
                         <td className="border-b border-border px-2 py-2 text-right font-semibold tabular-nums">
-                          <span className={`whitespace-nowrap ${r.kind === "경매물건" && r.soldAuction ? "text-red-600" : ""}`} title={r.auctionPricePct != null ? "감정가 대비 비율" : undefined}>{r.sold != null ? man(r.sold) : rng(r.ask, r.askMax)}{r.auctionPricePct != null ? ` (${r.auctionPricePct}%)` : ""}</span>
+                          <span className={`whitespace-nowrap ${r.kind === "경매물건" && r.soldAuction ? "text-red-600" : r.changedAuction ? "text-blue-600" : ""}`} title={r.auctionPricePct != null ? "감정가 대비 비율" : undefined}>{r.sold != null ? man(r.sold) : rng(r.ask, r.askMax)}{r.auctionPricePct != null ? ` (${r.auctionPricePct}%)` : ""}</span>
                           <span className={`block text-[10px] font-normal ${r.kind === "경매물건" && r.soldAuction ? "text-red-600" : "text-muted-foreground"}`}>
                             {r.kind === "경매물건" ? (r.soldAuction ? "낙찰가" : "최저가") : r.kind === "실거래" ? "실매도" : "호가"}
                           </span>
