@@ -500,6 +500,8 @@ export function RedevelopmentEditMapView({
   const [auctionScope, setAuctionScope] = useState<"all" | "active" | "sold">("all");
   // "미상": 대항력 있는 임차인의 보증금이 미상인 물건만 — 범위(전체/진행/낙찰)와 함께 적용한다.
   const [unknownOnly, setUnknownOnly] = useState(false);
+  // "관심": 관심(★) 등록한 경매물건만 — 범위·미상과 함께 적용한다.
+  const [favOnly, setFavOnly] = useState(false);
   const [showAsks, setShowAsks] = useState(true);
   const [showTrades, setShowTrades] = useState(true);
   // 관심(★)·싫어요 표시 — 목록/상세와 같은 쿼리 키를 써서 캐시를 공유한다.
@@ -527,6 +529,7 @@ export function RedevelopmentEditMapView({
         if (auctionScope === "active" && (sold || a.isClosedCase || offAuctionState(a.caseState))) continue;
         if (auctionScope === "sold" && !sold) continue;
         if (unknownOnly && !a.opposableDeposit?.unknown) continue;
+        if (favOnly && !favIds.has(a.id)) continue;
         // 진행중은 현재 최저가, 낙찰은 낙찰가를 보여 주고 감정가 대비 %를 뱃지로 단다.
         const won = sold ? a.salePrice : a.minPrice || a.salePrice || a.appraisedValue;
         const pctBase = sold ? a.salePrice : a.minPrice;
@@ -746,10 +749,11 @@ export function RedevelopmentEditMapView({
     // 사건번호 검색으로 지도에 온 물건은 사용자가 다시 누르지 않아도 위치 팝업을 연다.
     // 경매 레이어가 꺼져 있거나 진행/낙찰 필터에 가려진 경우에는 먼저 보이게 되돌린다.
     if (focusAuction && autoPopupNonceRef.current !== focusAuction.nonce) {
-      if (!showAuctions || auctionScope !== "all" || unknownOnly) {
+      if (!showAuctions || auctionScope !== "all" || unknownOnly || favOnly) {
         setShowAuctions(true);
         setAuctionScope("all");
         setUnknownOnly(false);
+        setFavOnly(false);
       } else {
         const focused = items.find((item) => item.kind === "auction" && item.row.auctionId === focusAuction.id);
         if (focused) {
@@ -763,7 +767,7 @@ export function RedevelopmentEditMapView({
       kakao.maps.event.removeListener(map, "idle", onIdle);
       shown.forEach((o) => o.setMap(null));
     };
-  }, [ready, auctions, researchPoints, toleranceM, showNear, showAuctions, auctionScope, unknownOnly, showAsks, showTrades, selectedAuctionId, focusAuction?.id, focusAuction?.nonce, favIds, dislikeReasons]);
+  }, [ready, auctions, researchPoints, toleranceM, showNear, showAuctions, auctionScope, unknownOnly, favOnly, showAsks, showTrades, selectedAuctionId, focusAuction?.id, focusAuction?.nonce, favIds, dislikeReasons]);
 
   // 목록에서 주소를 누르면 그 물건 위치로 지도를 옮기고(확대) 라벨을 강조한다.
   useEffect(() => {
@@ -1241,6 +1245,18 @@ export function RedevelopmentEditMapView({
               style={unknownOnly ? { background: "#ea580c", color: "#fff" } : { background: "#fff", color: "#6b7280" }}
             >
               미상
+            </button>
+          )}
+          {showAuctions && (
+            <button
+              type="button"
+              onClick={() => setFavOnly((v) => !v)}
+              aria-pressed={favOnly}
+              title="관심(★) 등록한 경매물건만 보기(전체·진행·낙찰·미상과 함께 적용)"
+              className="rounded-md border border-black/10 px-2 py-1.5 text-xs font-bold shadow"
+              style={favOnly ? { background: "#f59e0b", color: "#fff" } : { background: "#fff", color: "#6b7280" }}
+            >
+              ★ 관심
             </button>
           )}
         </div>
