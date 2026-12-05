@@ -4237,6 +4237,8 @@ export type RedevelopmentMapAuction = {
   specialNote?: string;
   /** 대항력 있는 임차인의 보증금(원). unknown=금액 미상 임차인이 있음. */
   opposableDeposit?: { amount: number; unknown: boolean } | null;
+  /** 대항력 없는 후순위 임차인 중 보증금 미상이 있음. */
+  juniorUnknown?: boolean;
   usage?: string;
   area?: string;
   builtYear?: number;

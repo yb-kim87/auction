@@ -30,3 +30,10 @@ export function opposableRisk(specialNote: string | null | undefined, deposit?: 
   }
   return { label: `대항력 임차인 · ${depositText(deposit)}`, className: "bg-orange-600 text-white", title: "대항력 있는 임차인 — 배당받지 못한 보증금은 낙찰자가 인수할 수 있습니다." };
 }
+
+/** 대항력 없는 후순위 임차인의 보증금 미상 뱃지(인수 대상은 아니고 점유·명도 확인용). */
+export const JUNIOR_UNKNOWN_BADGE: OpposableRisk = {
+  label: "미상(후순위)",
+  className: "bg-gray-100 text-gray-700 border border-gray-300",
+  title: "말소기준일 이후 전입한 후순위 임차인의 보증금이 미상입니다. 낙찰자 인수 대상은 아니며 점유·명도 확인이 필요합니다.",
+};

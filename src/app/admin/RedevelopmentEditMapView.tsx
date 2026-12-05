@@ -1,6 +1,6 @@
 "use client";
 
-import { opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
+import { JUNIOR_UNKNOWN_BADGE, opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ import {
 const DEFAULT_ZONE_COLOR = "#7c3aed";
 /** 지도 라벨을 눌렀을 때 팝업에 보여 줄 한 건(경매·호가·실거래). */
 type MapPopupFact = { label: string; value: string; strong?: boolean };
-type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; off?: OffAuctionState | null; risk?: OpposableRisk | null };
+type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; off?: OffAuctionState | null; risk?: OpposableRisk | null; juniorUnknown?: boolean };
 const KIND_LABEL = { auction: "경매", ask: "호가", trade: "실거래" } as const;
 const KIND_BG = { auction: "#1f2937", ask: "#16a34a", trade: "#eab308" } as const;
 
@@ -558,6 +558,7 @@ export function RedevelopmentEditMapView({
             sold,
             off,
             risk: opposableRisk(a.specialNote, a.opposableDeposit),
+            juniorUnknown: a.juniorUnknown,
           },
         });
       }
@@ -1075,12 +1076,13 @@ export function RedevelopmentEditMapView({
               <ul className="divide-y divide-border overflow-y-auto">
                 {popup.rows.map((r, idx) => (
                   <li key={idx} className={`px-4 py-3 text-xs ${r.sold ? "border-l-4 border-l-red-700 bg-red-50" : r.off ? `border-l-4 ${r.off.ended ? "border-l-gray-500 bg-gray-100" : "border-l-blue-600 bg-blue-50"}` : ""}`}>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ background: r.sold ? "#b91c1c" : r.off ? r.off.color : KIND_BG[r.kind] }}>
                         {r.sold ? "낙찰" : r.off ? r.off.label : KIND_LABEL[r.kind]}
                       </span>
                       <span className={`text-sm font-semibold ${r.sold ? "text-red-700" : r.off ? (r.off.ended ? "text-gray-600" : "text-blue-700") : "text-foreground"}`}>{r.title}</span>
                       {r.risk && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${r.risk.className}`} title={r.risk.title}>{r.risk.label}</span>}
+                      {r.juniorUnknown && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${JUNIOR_UNKNOWN_BADGE.className}`} title={JUNIOR_UNKNOWN_BADGE.title}>{JUNIOR_UNKNOWN_BADGE.label}</span>}
                     </div>
                     {r.facts && (
                       <div className="mt-2 grid grid-cols-4 gap-1.5">

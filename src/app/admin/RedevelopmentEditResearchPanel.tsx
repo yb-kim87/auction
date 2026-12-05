@@ -1,6 +1,6 @@
 "use client";
 
-import { opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
+import { JUNIOR_UNKNOWN_BADGE, opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { ThumbsDown } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -249,6 +249,8 @@ type Row = {
   offState?: OffAuctionState | null;
   /** 대항력 있는 임차인 위험 뱃지(HUG 인수조건변경만 있는 물건은 없음). */
   risk?: OpposableRisk | null;
+  /** 후순위(대항력 없는) 임차인의 보증금 미상. */
+  juniorUnknown?: boolean;
   /** 같은 구역 현재 호가를 반영해 역산한 예상 매도가(낙찰 경매 비교용). */
   expectedSale?: number | null;
   /** 경매 줄: 이 구역의 예상 구역갭(분석값 또는 직접 입력)과 그 설명. */
@@ -527,6 +529,7 @@ export function RedevelopmentEditResearchPanel({
           soldAuction: isSold,
           offState: isSold ? null : offAuctionState(a.caseState),
           risk: opposableRisk(a.specialNote ?? auctionItem?.specialNote, a.opposableDeposit),
+          juniorUnknown: a.juniorUnknown,
           expectedSale: ac.jeonse != null && zoneGap != null ? ac.jeonse + zoneGap : null,
           expectedGap: zoneGap,
           expectedGapNote: zoneGapNote,
@@ -544,6 +547,7 @@ export function RedevelopmentEditResearchPanel({
         date: (t.bidDate ?? "").replace(/-/g, "."),
         soldAuction: (t.salePrice ?? 0) > 0,
         risk: opposableRisk(relatedZoneAuctions.find((a) => a.id === t.id)?.specialNote ?? auctionItemById.get(t.id)?.specialNote, relatedZoneAuctions.find((a) => a.id === t.id)?.opposableDeposit),
+        juniorUnknown: relatedZoneAuctions.find((a) => a.id === t.id)?.juniorUnknown,
         offState: (t.salePrice ?? 0) > 0 ? null : offAuctionState(relatedZoneAuctions.find((a) => a.id === t.id)?.caseState ?? auctionItemById.get(t.id)?.caseState),
         floor: [t.floor ? `${t.floor}층` : "", t.ho ? `${t.ho}호` : ""].filter(Boolean).join(" "),
         area: t.exclusiveArea,
@@ -1169,6 +1173,11 @@ export function RedevelopmentEditResearchPanel({
                           {r.risk && (
                             <span className={`mt-1 block w-fit max-w-full whitespace-normal break-keep rounded px-1.5 py-0.5 text-[11px] font-bold leading-snug ${r.risk.className}`} title={r.risk.title}>
                               {r.risk.label}
+                            </span>
+                          )}
+                          {r.juniorUnknown && (
+                            <span className={`mt-1 block w-fit rounded px-1.5 py-0.5 text-[11px] font-bold leading-snug ${JUNIOR_UNKNOWN_BADGE.className}`} title={JUNIOR_UNKNOWN_BADGE.title}>
+                              {JUNIOR_UNKNOWN_BADGE.label}
                             </span>
                           )}
                           {r.kind === "호가" && r.typeName && (
