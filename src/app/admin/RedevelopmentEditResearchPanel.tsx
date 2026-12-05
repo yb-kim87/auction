@@ -1082,7 +1082,7 @@ export function RedevelopmentEditResearchPanel({
             </p>
           )}
           <div ref={tableScrollRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <table className="w-full min-w-[1534px] table-fixed border-separate border-spacing-0">
+            <table className="w-full min-w-[1590px] table-fixed border-separate border-spacing-0">
               <colgroup>
                 <col className="w-[78px]" />
                 <col className="w-[190px]" />
@@ -1090,7 +1090,7 @@ export function RedevelopmentEditResearchPanel({
                 <col className="w-[64px]" />
                 <col className="w-[84px]" />
                 <col className="w-[90px]" />
-                <col className="w-[56px]" />
+                <col className="w-[112px]" />
                 <col className="w-[48px]" />
                 <col className="w-[90px]" />
                 <col className="w-[90px]" />
@@ -1206,7 +1206,7 @@ export function RedevelopmentEditResearchPanel({
                           {r.year ?? r.listing?.ageTag ?? ""}
                           {late && (
                             <span
-                              className="mt-1 block whitespace-nowrap rounded bg-purple-700 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                              className="mt-1 block w-fit whitespace-nowrap rounded bg-purple-700 px-1.5 py-0.5 text-[10px] font-bold text-white"
                               title={`연식(${r.year}년)이 권리산정기준일(${rightDate})보다 늦어 입주권 대상이 아닌 물건입니다.`}
                             >
                               ✓ 권리산정 이후
