@@ -28,6 +28,13 @@ export function useRedevelopmentTab(auctionId: string | null | undefined, isAdmi
         auctionId={auctionId as string}
         isFavorite={category === "재개발"}
         toleranceM={DEFAULT_BOUNDARY_TOLERANCE_M}
+        // 보던 목록과 상세창이 유지되도록 새 탭에서 관리자 재개발 화면의 구역 상세를 연다.
+        onOpenZone={(zoneId) => {
+          const url = new URL("/admin", window.location.origin);
+          url.searchParams.set("popup", "auction-compare");
+          url.searchParams.set("zoneId", zoneId);
+          window.open(url.toString(), "_blank", "noopener");
+        }}
       />
     ),
   };
