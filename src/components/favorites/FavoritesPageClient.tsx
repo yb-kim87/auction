@@ -25,6 +25,7 @@ import {
 import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { RecommendCard, type LoanInfo } from "@/components/RecommendCard";
 import { CaseStateBadge } from "@/components/CaseStateBadge";
+import { FavoriteListTable, type FavoriteListSection } from "@/components/favorites/FavoriteListTable";
 import { formatWonShort, parseMoneyToWon } from "@/lib/investment-money";
 import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
 import { AccountNavLink } from "@/components/AccountNavLink";
@@ -32,6 +33,7 @@ import { useProfileStore } from "@/store/useProfileStore";
 
 const UNCATEGORIZED = "미분류";
 const CARD_GRID = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
+const LAYOUT_KEY = "coachpick-favorites-layout";
 
 function viewedLabel(at?: number): string {
   if (!at) return "";
@@ -202,6 +204,15 @@ export function FavoritesPageClient() {
   const setActiveTab = (tab: "favorites" | "recent" | "plans" | "assignments") =>
     router.replace(`/favorites?tab=${tab}`, { scroll: false });
   const [favoriteView, setFavoriteView] = useState<"date" | "category">("date");
+  // 카드/리스트 선택은 다음에 들어와도 유지한다.
+  const [layout, setLayout] = useState<"card" | "list">("card");
+  useEffect(() => {
+    if (window.localStorage.getItem(LAYOUT_KEY) === "list") setLayout("list");
+  }, []);
+  const changeLayout = (next: "card" | "list") => {
+    setLayout(next);
+    window.localStorage.setItem(LAYOUT_KEY, next);
+  };
 
   const [recent, setRecent] = useState<RecentAuction[]>([]);
   useEffect(() => {
@@ -345,6 +356,52 @@ export function FavoritesPageClient() {
     );
   }
 
+  function dateHeader(g: (typeof dateGroups.groups)[number]) {
+    return (
+      <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
+        {g.label}
+        <span className={`rounded-full px-2 py-0.5 text-xs ${g.dday <= 3 ? "bg-red-100 text-red-700" : "bg-primary/10 text-primary"}`}>{g.dday === 0 ? "오늘" : `D-${g.dday}`}</span>
+        <span className="text-xs font-medium text-muted-foreground">{g.items.length}건</span>
+      </h2>
+    );
+  }
+
+  function renderList(sections: FavoriteListSection[], statusOf?: (item: AuctionItem) => string | null, noteOf?: (item: AuctionItem) => string) {
+    return (
+      <FavoriteListTable
+        sections={sections}
+        statusOf={statusOf}
+        noteOf={noteOf}
+        memoOf={(id) => favorites.find((f) => f.auctionId === id)?.memo}
+        categoryOf={(id) => favorites.find((f) => f.auctionId === id)?.category}
+        isFavorite={(id) => favoriteIds.has(id)}
+        favoriteBusy={favoriteBusy}
+        onToggleFavorite={(id) => void handleToggleFavorite(id, !favoriteIds.has(id))}
+        onOpen={(item) => {
+          setSelectedItemModalTab("info");
+          setOpenAssignmentEditor(false);
+          setSelectedItem(item);
+        }}
+      />
+    );
+  }
+
+  const layoutToggle = (
+    <div className="inline-flex rounded-lg border border-border bg-card p-0.5" role="group" aria-label="목록 모양">
+      {([["card", "카드"], ["list", "리스트"]] as const).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          onClick={() => changeLayout(value)}
+          aria-pressed={layout === value}
+          className={`rounded-md px-3 py-1.5 text-xs font-semibold ${layout === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-secondary/30">
       <AppHeader
@@ -440,6 +497,7 @@ export function FavoritesPageClient() {
           </div>
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg border border-border bg-card p-0.5" role="group" aria-label="관심물건 보기 방식">
               {([["date", "입찰일순"], ["category", "카테고리순"]] as const).map(([value, label]) => (
                 <button
@@ -452,6 +510,8 @@ export function FavoritesPageClient() {
                   {label}
                 </button>
               ))}
+            </div>
+            {layoutToggle}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -482,26 +542,34 @@ export function FavoritesPageClient() {
             </div>
 
             {favoriteView === "category" ? (
-              <div className={CARD_GRID}>{visibleItems.map((item) => renderCard(item))}</div>
+              layout === "list" ? (
+                renderList([{ key: "category", items: visibleItems }], (item) => doneLabel(item, dateGroups.today))
+              ) : (
+                <div className={CARD_GRID}>{visibleItems.map((item) => renderCard(item))}</div>
+              )
             ) : (
               <div className="space-y-5">
                 {dateGroups.groups.length === 0 && (
                   <p className="rounded-xl border border-border bg-card px-6 py-10 text-center text-sm text-muted-foreground">입찰을 앞둔 관심물건이 없습니다.</p>
                 )}
-                {dateGroups.groups.map((g) => (
-                  <section key={g.key} className="space-y-2">
-                    <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                      {g.label}
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${g.dday <= 3 ? "bg-red-100 text-red-700" : "bg-primary/10 text-primary"}`}>{g.dday === 0 ? "오늘" : `D-${g.dday}`}</span>
-                      <span className="text-xs font-medium text-muted-foreground">{g.items.length}건</span>
-                    </h2>
-                    <div className={CARD_GRID}>{g.items.map((item) => renderCard(item))}</div>
-                  </section>
-                ))}
+                {layout === "list" ? (
+                  dateGroups.groups.length > 0 && renderList(dateGroups.groups.map((g) => ({ key: g.key, header: dateHeader(g), items: g.items })))
+                ) : (
+                  dateGroups.groups.map((g) => (
+                    <section key={g.key} className="space-y-2">
+                      {dateHeader(g)}
+                      <div className={CARD_GRID}>{g.items.map((item) => renderCard(item))}</div>
+                    </section>
+                  ))
+                )}
                 {dateGroups.done.length > 0 && (
                   <details className="rounded-xl border border-border bg-card p-3">
                     <summary className="cursor-pointer text-sm font-bold text-muted-foreground">낙찰·취하·변경·지난 기일 {dateGroups.done.length}건</summary>
-                    <div className={`${CARD_GRID} mt-3`}>{dateGroups.done.map((item) => renderCard(item, doneLabel(item, dateGroups.today)))}</div>
+                    <div className="mt-3">
+                      {layout === "list"
+                        ? renderList([{ key: "done", items: dateGroups.done }], (item) => doneLabel(item, dateGroups.today))
+                        : <div className={CARD_GRID}>{dateGroups.done.map((item) => renderCard(item, doneLabel(item, dateGroups.today)))}</div>}
+                    </div>
                   </details>
                 )}
               </div>
@@ -521,11 +589,18 @@ export function FavoritesPageClient() {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>이 브라우저에서 최근에 열어 본 순서입니다.</span>
-                <button type="button" onClick={() => { clearRecentAuctions(); setRecent([]); }} className="rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-secondary">기록 지우기</button>
+                <div className="flex items-center gap-2">
+                  {layoutToggle}
+                  <button type="button" onClick={() => { clearRecentAuctions(); setRecent([]); }} className="rounded-lg border border-border bg-card px-2.5 py-1.5 font-medium hover:bg-secondary">기록 지우기</button>
+                </div>
               </div>
-              <div className={CARD_GRID}>
-                {recentItems.map((item) => renderCard(item, doneLabel(item, dateGroups.today), viewedLabel(recent.find((r) => r.id === item.id)?.at)))}
-              </div>
+              {layout === "list" ? (
+                renderList([{ key: "recent", items: recentItems }], (item) => doneLabel(item, dateGroups.today), (item) => viewedLabel(recent.find((r) => r.id === item.id)?.at))
+              ) : (
+                <div className={CARD_GRID}>
+                  {recentItems.map((item) => renderCard(item, doneLabel(item, dateGroups.today), viewedLabel(recent.find((r) => r.id === item.id)?.at)))}
+                </div>
+              )}
             </div>
           )
         ) : activeTab === "plans" ? (
