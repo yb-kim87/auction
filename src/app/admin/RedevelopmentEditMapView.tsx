@@ -498,6 +498,8 @@ export function RedevelopmentEditMapView({
   const [showAuctions, setShowAuctions] = useState(true);
   // 경매물건 범위: 전체 / 진행중(낙찰가 없음) / 낙찰(낙찰가 있음) — 사용자 요청, 2026-10-25.
   const [auctionScope, setAuctionScope] = useState<"all" | "active" | "sold">("all");
+  // "미상": 대항력 있는 임차인의 보증금이 미상인 물건만 — 범위(전체/진행/낙찰)와 함께 적용한다.
+  const [unknownOnly, setUnknownOnly] = useState(false);
   const [showAsks, setShowAsks] = useState(true);
   const [showTrades, setShowTrades] = useState(true);
   // 관심(★)·싫어요 표시 — 목록/상세와 같은 쿼리 키를 써서 캐시를 공유한다.
@@ -524,6 +526,7 @@ export function RedevelopmentEditMapView({
         // "진행"은 낙찰·종결(취하 등)·변경처럼 진행에서 빠진 물건을 모두 뺀다 — 이런 물건은 "전체"에서만 보인다.
         if (auctionScope === "active" && (sold || a.isClosedCase || offAuctionState(a.caseState))) continue;
         if (auctionScope === "sold" && !sold) continue;
+        if (unknownOnly && !a.opposableDeposit?.unknown) continue;
         // 진행중은 현재 최저가, 낙찰은 낙찰가를 보여 주고 감정가 대비 %를 뱃지로 단다.
         const won = sold ? a.salePrice : a.minPrice || a.salePrice || a.appraisedValue;
         const pctBase = sold ? a.salePrice : a.minPrice;
@@ -742,9 +745,10 @@ export function RedevelopmentEditMapView({
     // 사건번호 검색으로 지도에 온 물건은 사용자가 다시 누르지 않아도 위치 팝업을 연다.
     // 경매 레이어가 꺼져 있거나 진행/낙찰 필터에 가려진 경우에는 먼저 보이게 되돌린다.
     if (focusAuction && autoPopupNonceRef.current !== focusAuction.nonce) {
-      if (!showAuctions || auctionScope !== "all") {
+      if (!showAuctions || auctionScope !== "all" || unknownOnly) {
         setShowAuctions(true);
         setAuctionScope("all");
+        setUnknownOnly(false);
       } else {
         const focused = items.find((item) => item.kind === "auction" && item.row.auctionId === focusAuction.id);
         if (focused) {
@@ -758,7 +762,7 @@ export function RedevelopmentEditMapView({
       kakao.maps.event.removeListener(map, "idle", onIdle);
       shown.forEach((o) => o.setMap(null));
     };
-  }, [ready, auctions, researchPoints, toleranceM, showNear, showAuctions, auctionScope, showAsks, showTrades, selectedAuctionId, focusAuction?.id, focusAuction?.nonce, favIds, dislikeReasons]);
+  }, [ready, auctions, researchPoints, toleranceM, showNear, showAuctions, auctionScope, unknownOnly, showAsks, showTrades, selectedAuctionId, focusAuction?.id, focusAuction?.nonce, favIds, dislikeReasons]);
 
   // 목록에서 주소를 누르면 그 물건 위치로 지도를 옮기고(확대) 라벨을 강조한다.
   useEffect(() => {
@@ -1224,6 +1228,18 @@ export function RedevelopmentEditMapView({
                 </button>
               ))}
             </div>
+          )}
+          {showAuctions && (
+            <button
+              type="button"
+              onClick={() => setUnknownOnly((v) => !v)}
+              aria-pressed={unknownOnly}
+              title="대항력 있는 임차인의 보증금이 미상인 물건만 보기(전체·진행·낙찰과 함께 적용)"
+              className="rounded-md border border-black/10 px-2 py-1.5 text-xs font-bold shadow"
+              style={unknownOnly ? { background: "#ea580c", color: "#fff" } : { background: "#fff", color: "#6b7280" }}
+            >
+              미상
+            </button>
           )}
         </div>
         {drawing && (

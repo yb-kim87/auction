@@ -19,7 +19,10 @@ export function opposableRisk(specialNote: string | null | undefined, deposit?: 
   const note = specialNote ?? "";
   const waiver = /임차권\s*인수조건\s*변경/.test(note);
   if (!/대항력\s*있는\s*임차인/.test(note)) {
-    if (!waiver) return null;
+    if (!waiver) {
+      if (!deposit?.unknown) return null;
+      return { label: `대항력 임차인 · ${depositText(deposit)}`, className: "bg-orange-600 text-white", title: "임차현황 기준 대항력 있는 임차인의 보증금이 미상입니다(전입일이 말소기준일보다 빠름)." };
+    }
     return { label: `HUG·HF 조건변경 · ${depositText(deposit)}`, className: "bg-emerald-50 text-emerald-800 border border-emerald-400", title: "임차권 인수조건변경 — 실질적으로 대항력 포기로 보는 물건입니다. 금액은 해당 임차인의 보증금입니다." };
   }
   if (waiver) {
