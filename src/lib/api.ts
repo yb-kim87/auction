@@ -4233,6 +4233,10 @@ export type RedevelopmentMapAuction = {
   caseState?: string;
   /** 서버의 사건 종결 상태 판정 — 구역 내 진행 건수 집계용. */
   isClosedCase?: boolean;
+  /** 특수조건 문구 — 대항력 임차인 뱃지 판정용. */
+  specialNote?: string;
+  /** 대항력 있는 임차인의 보증금(원). unknown=금액 미상 임차인이 있음. */
+  opposableDeposit?: { amount: number; unknown: boolean } | null;
   usage?: string;
   area?: string;
   builtYear?: number;

@@ -1,5 +1,6 @@
 "use client";
 
+import { opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ import {
 const DEFAULT_ZONE_COLOR = "#7c3aed";
 /** 지도 라벨을 눌렀을 때 팝업에 보여 줄 한 건(경매·호가·실거래). */
 type MapPopupFact = { label: string; value: string; strong?: boolean };
-type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; off?: OffAuctionState | null };
+type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; off?: OffAuctionState | null; risk?: OpposableRisk | null };
 const KIND_LABEL = { auction: "경매", ask: "호가", trade: "실거래" } as const;
 const KIND_BG = { auction: "#1f2937", ask: "#16a34a", trade: "#eab308" } as const;
 
@@ -552,6 +553,7 @@ export function RedevelopmentEditMapView({
             auctionId: a.id,
             sold,
             off,
+            risk: opposableRisk(a.specialNote, a.opposableDeposit),
           },
         });
       }
@@ -1073,6 +1075,7 @@ export function RedevelopmentEditMapView({
                         {r.sold ? "낙찰" : r.off ? r.off.label : KIND_LABEL[r.kind]}
                       </span>
                       <span className={`text-sm font-semibold ${r.sold ? "text-red-700" : r.off ? (r.off.ended ? "text-gray-600" : "text-blue-700") : "text-foreground"}`}>{r.title}</span>
+                      {r.risk && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${r.risk.className}`} title={r.risk.title}>{r.risk.label}</span>}
                     </div>
                     {r.facts && (
                       <div className="mt-2 grid grid-cols-4 gap-1.5">

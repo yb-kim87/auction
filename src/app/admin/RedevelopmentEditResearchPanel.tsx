@@ -1,5 +1,6 @@
 "use client";
 
+import { opposableRisk, type OpposableRisk } from "@/lib/auction-opposable";
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { ThumbsDown } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -246,6 +247,8 @@ type Row = {
   soldAuction?: boolean;
   /** 낙찰 전에 진행에서 빠진 경매(취하·변경 등) — 진행 물건과 구분해 표시한다. */
   offState?: OffAuctionState | null;
+  /** 대항력 있는 임차인 위험 뱃지(HUG 인수조건변경만 있는 물건은 없음). */
+  risk?: OpposableRisk | null;
   /** 같은 구역 현재 호가를 반영해 역산한 예상 매도가(낙찰 경매 비교용). */
   expectedSale?: number | null;
   /** 경매 줄: 이 구역의 예상 구역갭(분석값 또는 직접 입력)과 그 설명. */
@@ -523,6 +526,7 @@ export function RedevelopmentEditResearchPanel({
           cancelled: false,
           soldAuction: isSold,
           offState: isSold ? null : offAuctionState(a.caseState),
+          risk: opposableRisk(a.specialNote ?? auctionItem?.specialNote, a.opposableDeposit),
           expectedSale: ac.jeonse != null && zoneGap != null ? ac.jeonse + zoneGap : null,
           expectedGap: zoneGap,
           expectedGapNote: zoneGapNote,
@@ -539,6 +543,7 @@ export function RedevelopmentEditResearchPanel({
         auctionPricePct: t.appraisedValue > 0 && (((t.salePrice ?? 0) > 0 ? t.salePrice : t.minPrice) ?? 0) > 0 ? Math.round((((t.salePrice ?? 0) > 0 ? t.salePrice : t.minPrice) as number) / t.appraisedValue * 100) : null,
         date: (t.bidDate ?? "").replace(/-/g, "."),
         soldAuction: (t.salePrice ?? 0) > 0,
+        risk: opposableRisk(relatedZoneAuctions.find((a) => a.id === t.id)?.specialNote ?? auctionItemById.get(t.id)?.specialNote, relatedZoneAuctions.find((a) => a.id === t.id)?.opposableDeposit),
         offState: (t.salePrice ?? 0) > 0 ? null : offAuctionState(relatedZoneAuctions.find((a) => a.id === t.id)?.caseState ?? auctionItemById.get(t.id)?.caseState),
         floor: [t.floor ? `${t.floor}층` : "", t.ho ? `${t.ho}호` : ""].filter(Boolean).join(" "),
         area: t.exclusiveArea,
@@ -1136,7 +1141,10 @@ export function RedevelopmentEditResearchPanel({
                         </td>
                         <td className="border-b border-border px-2 py-2">
                           {r.kind === "경매물건" && r.auctionNo && (
-                            <span className="mb-0.5 block whitespace-nowrap font-bold text-slate-800 dark:text-slate-100">{r.auctionNo}</span>
+                            <span className="mb-0.5 block whitespace-nowrap font-bold text-slate-800 dark:text-slate-100">
+                              {r.auctionNo}
+                              {r.risk && <span className={`ml-1.5 inline-block rounded px-1.5 py-0.5 align-middle text-[11px] font-bold ${r.risk.className}`} title={r.risk.title}>{r.risk.label}</span>}
+                            </span>
                           )}
                           {r.href ? (
                             <a
