@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calendar, ClipboardList, FileText, Heart, LogOut, Target } from "lucide-react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Calendar, ClipboardList, Clock, FileText, Heart, LogOut, Target } from "lucide-react";
+import { clearRecentAuctions, readRecentAuctions, type RecentAuction } from "@/lib/recent-auctions";
+import { doneLabel, groupByBidDate } from "@/lib/bid-date-groups";
 import type { AuctionItem } from "@/types/auction";
 import { clearAuthCookie } from "@/lib/auth";
 import {
@@ -29,6 +31,12 @@ import { AccountNavLink } from "@/components/AccountNavLink";
 import { useProfileStore } from "@/store/useProfileStore";
 
 const UNCATEGORIZED = "미분류";
+const CARD_GRID = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
+
+function viewedLabel(at?: number): string {
+  if (!at) return "";
+  return `${new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 열람`;
+}
 
 function PlanMetric({
   label,
@@ -152,13 +160,15 @@ export function FavoritesPageClient() {
   // (사용자 요청, 2026-08-07).
   const bidPlanIds = bidPlans.map((p) => p.auctionId);
   const assignmentIds = assignments.map((a) => a.auctionId);
+  const favoriteAuctionIds = favorites.map((x) => x.auctionId);
   const itemsQuery = useQuery({
-    queryKey: ["favorites-items", bidPlanIds, assignmentIds],
+    queryKey: ["favorites-items", bidPlanIds, assignmentIds, favoriteAuctionIds],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await fetchRecommendations(undefined, { limit: 50, offset: 0 }, { favoritesOnly: true });
       const favIds = new Set(res.items.map((item) => item.id));
       const extraIds = new Set(
-        [...bidPlanIds, ...assignmentIds].filter((id) => !favIds.has(id)),
+        [...favoriteAuctionIds, ...bidPlanIds, ...assignmentIds].filter((id) => !favIds.has(id)),
       );
       const planOnlyIds = Array.from(extraIds);
       if (planOnlyIds.length === 0) {
@@ -174,7 +184,7 @@ export function FavoritesPageClient() {
     // 핵심 목록(관심물건/입찰계획/과제제출)이 먼저 자리를 잡은 뒤에만 보강
     // 조회를 시작한다(기존 useEffect가 첫 단계 완료 후에만 두 번째 단계를
     // 실행하던 순서를 그대로 유지).
-    enabled: !bidPlansQuery.isPending && !assignmentsQuery.isPending,
+    enabled: !favoritesQuery.isPending && !bidPlansQuery.isPending && !assignmentsQuery.isPending,
   });
   const items = itemsQuery.data?.items ?? [];
   const loanInfoByItemId = itemsQuery.data?.loanInfoByItemId ?? {};
@@ -185,15 +195,25 @@ export function FavoritesPageClient() {
   const [openAssignmentEditor, setOpenAssignmentEditor] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
-  const [activeTab, setActiveTab] = useState<"favorites" | "plans" | "assignments">("favorites");
+  // 탭은 주소(?tab=)로 정한다 — 상단 "관심물건·최근물건" 바로가기는 이 화면에 있을 때도 눌린다.
+  const tabParam = useSearchParams().get("tab");
+  const activeTab: "favorites" | "recent" | "plans" | "assignments" =
+    tabParam === "recent" || tabParam === "plans" || tabParam === "assignments" ? tabParam : "favorites";
+  const setActiveTab = (tab: "favorites" | "recent" | "plans" | "assignments") =>
+    router.replace(`/favorites?tab=${tab}`, { scroll: false });
+  const [favoriteView, setFavoriteView] = useState<"date" | "category">("date");
 
-  // "/favorites?tab=assignments"로 들어오면 과제제출 탭을 바로 연다
-  // (사용자 요청, 2026-08-07 — 과제제출 방식 변경으로 없어진 /assignments
-  // 링크 대신 쓰는 안내용 쿼리 파라미터).
+  const [recent, setRecent] = useState<RecentAuction[]>([]);
   useEffect(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "assignments" || tab === "plans") setActiveTab(tab);
-  }, []);
+    if (activeTab === "recent" && !selectedItem) setRecent(readRecentAuctions());
+  }, [activeTab, selectedItem]);
+  const recentIds = recent.map((r) => r.id);
+  const recentQuery = useQuery({
+    queryKey: ["recent-auction-items", recentIds],
+    queryFn: () => fetchAuctionsByIds(recentIds),
+    enabled: activeTab === "recent" && recentIds.length > 0,
+    placeholderData: keepPreviousData,
+  });
 
   const isAdmin = profile?.role === "admin";
   const isConsultant = profile?.role === "consultant";
@@ -281,6 +301,50 @@ export function FavoritesPageClient() {
     return groups.byCategory.get(activeCategory) ?? [];
   }, [activeCategory, groups]);
 
+  const dateGroups = groupByBidDate(visibleItems);
+  const recentById = new Map((recentQuery.data ?? []).map((item) => [item.id, item]));
+  const recentItems = recentIds.map((id) => recentById.get(id)).filter((item): item is AuctionItem => !!item);
+
+  function renderCard(item: AuctionItem, status?: string | null, viewed?: string) {
+    const fav = favorites.find((f) => f.auctionId === item.id);
+    return (
+      <div key={item.id} className="space-y-1.5">
+        {(status || viewed) && (
+          <div className="flex items-center gap-2 text-[0.72rem]">
+            {status && <span className="rounded bg-gray-600 px-1.5 py-0.5 font-bold text-white">{status}</span>}
+            {viewed && <span className="text-muted-foreground">{viewed}</span>}
+          </div>
+        )}
+        {fav?.memo && (
+          <div className="flex items-start gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-[0.72rem] text-foreground">
+            <Heart size={12} className="mt-0.5 shrink-0 fill-current text-primary" />
+            <span className="line-clamp-2"><span className="font-semibold text-primary">메모</span> · {fav.memo}</span>
+          </div>
+        )}
+        <RecommendCard
+          item={item}
+          loanInfo={loanInfoByItemId[item.id]}
+          firstTimeBuyer={firstTimeBuyer}
+          housingCount={housingCount}
+          availableCapital={availableCapital}
+          isFavorite={favoriteIds.has(item.id)}
+          favoriteBusy={favoriteBusy}
+          onToggleFavorite={() => void handleToggleFavorite(item.id, !favoriteIds.has(item.id))}
+          onOpen={() => {
+            setSelectedItemModalTab("info");
+            setOpenAssignmentEditor(false);
+            setSelectedItem(item);
+          }}
+        />
+        {fav?.category && (
+          <div className="rounded-lg border border-border bg-card px-3 py-2 text-[0.72rem] text-muted-foreground">
+            <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{fav.category}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-secondary/30">
       <AppHeader
@@ -340,6 +404,13 @@ export function FavoritesPageClient() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("recent")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${activeTab === "recent" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+            >
+              <Clock size={14} /> 최근물건
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("plans")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${activeTab === "plans" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
             >
@@ -369,6 +440,19 @@ export function FavoritesPageClient() {
           </div>
         ) : (
           <>
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5" role="group" aria-label="관심물건 보기 방식">
+              {([["date", "입찰일순"], ["category", "카테고리순"]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFavoriteView(value)}
+                  aria-pressed={favoriteView === value}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ${favoriteView === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -397,42 +481,52 @@ export function FavoritesPageClient() {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {visibleItems.map((item) => {
-                const fav = favorites.find((f) => f.auctionId === item.id);
-                return (
-                  <div key={item.id} className="space-y-1.5">
-                    {fav?.memo && (
-                      <div className="flex items-start gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-[0.72rem] text-foreground">
-                        <Heart size={12} className="mt-0.5 shrink-0 fill-current text-primary" />
-                        <span className="line-clamp-2"><span className="font-semibold text-primary">메모</span> · {fav.memo}</span>
-                      </div>
-                    )}
-                    <RecommendCard
-                      item={item}
-                      loanInfo={loanInfoByItemId[item.id]}
-                      firstTimeBuyer={firstTimeBuyer}
-                      housingCount={housingCount}
-                      availableCapital={availableCapital}
-                      isFavorite={favoriteIds.has(item.id)}
-                      favoriteBusy={favoriteBusy}
-                      onToggleFavorite={() => void handleToggleFavorite(item.id, !favoriteIds.has(item.id))}
-                      onOpen={() => {
-                        setSelectedItemModalTab("info");
-                        setOpenAssignmentEditor(false);
-                        setSelectedItem(item);
-                      }}
-                    />
-                    {fav?.category && (
-                      <div className="rounded-lg border border-border bg-card px-3 py-2 text-[0.72rem] text-muted-foreground">
-                        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{fav.category}</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            {favoriteView === "category" ? (
+              <div className={CARD_GRID}>{visibleItems.map((item) => renderCard(item))}</div>
+            ) : (
+              <div className="space-y-5">
+                {dateGroups.groups.length === 0 && (
+                  <p className="rounded-xl border border-border bg-card px-6 py-10 text-center text-sm text-muted-foreground">입찰을 앞둔 관심물건이 없습니다.</p>
+                )}
+                {dateGroups.groups.map((g) => (
+                  <section key={g.key} className="space-y-2">
+                    <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                      {g.label}
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${g.dday <= 3 ? "bg-red-100 text-red-700" : "bg-primary/10 text-primary"}`}>{g.dday === 0 ? "오늘" : `D-${g.dday}`}</span>
+                      <span className="text-xs font-medium text-muted-foreground">{g.items.length}건</span>
+                    </h2>
+                    <div className={CARD_GRID}>{g.items.map((item) => renderCard(item))}</div>
+                  </section>
+                ))}
+                {dateGroups.done.length > 0 && (
+                  <details className="rounded-xl border border-border bg-card p-3">
+                    <summary className="cursor-pointer text-sm font-bold text-muted-foreground">낙찰·취하·변경·지난 기일 {dateGroups.done.length}건</summary>
+                    <div className={`${CARD_GRID} mt-3`}>{dateGroups.done.map((item) => renderCard(item, doneLabel(item, dateGroups.today)))}</div>
+                  </details>
+                )}
+              </div>
+            )}
           </>
+          )
+        ) : activeTab === "recent" ? (
+          recentIds.length === 0 ? (
+            <div className="rounded-xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
+              아직 열어 본 물건이 없습니다. 물건 상세를 열면 여기에 최근 순서로 쌓입니다.
+            </div>
+          ) : recentQuery.isPending ? (
+            <div className="rounded-xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">불러오는 중...</div>
+          ) : recentQuery.isError ? (
+            <div className="rounded-xl border border-border bg-card px-6 py-16 text-center text-sm text-destructive">최근물건을 불러오지 못했습니다. 새로고침해 주세요.</div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>이 브라우저에서 최근에 열어 본 순서입니다.</span>
+                <button type="button" onClick={() => { clearRecentAuctions(); setRecent([]); }} className="rounded-lg border border-border bg-card px-2.5 py-1 font-medium hover:bg-secondary">기록 지우기</button>
+              </div>
+              <div className={CARD_GRID}>
+                {recentItems.map((item) => renderCard(item, doneLabel(item, dateGroups.today), viewedLabel(recent.find((r) => r.id === item.id)?.at)))}
+              </div>
+            </div>
           )
         ) : activeTab === "plans" ? (
           bidPlans.length === 0 ? (

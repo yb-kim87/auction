@@ -2,6 +2,7 @@
 
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { addRecentAuction } from "@/lib/recent-auctions";
 import { createPortal } from "react-dom";
 import { X, ExternalLink, MapPin, Calendar, Building2, History, Save, Trash2, Heart, ThumbsDown, Brain, Clock, FileText, Home, ChevronLeft, ChevronRight, ChevronDown, WalletCards, TrendingDown, ShieldCheck, CircleAlert, Copy, Check } from "lucide-react";
 import type { AuctionAnalysisResult, AuctionItem, UpdateAuctionPayload, UserRole } from "@/types/auction";
@@ -1932,6 +1933,9 @@ export function AuctionDetailModal({
   // "Application error: a client-side exception" 크래시가 났었다
   // (사용자 리포트, 2026-08-04).
   const backdropMouseDownRef = useRef(false);
+  useEffect(() => {
+    if (itemProp?.id) addRecentAuction(itemProp.id);
+  }, [itemProp?.id]);
   const contentRef = useRef<HTMLDivElement>(null);
   const pickerMouseDownRef = useRef(false);
   const pickerContentRef = useRef<HTMLDivElement>(null);

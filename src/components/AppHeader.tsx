@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
+import { HeaderQuickLinks } from "@/components/HeaderQuickLinks";
 
 export const HEADER_TEXT = "text-[16px] leading-snug";
 export const HEADER_TITLE = `${HEADER_TEXT} text-[#222222] font-semibold tracking-wide whitespace-nowrap`;
@@ -38,6 +39,8 @@ export function AppHeader({ maxWidth = "1600", nav }: AppHeaderProps) {
             {nav}
           </nav>
         )}
+
+        <HeaderQuickLinks />
       </div>
     </header>
   );
