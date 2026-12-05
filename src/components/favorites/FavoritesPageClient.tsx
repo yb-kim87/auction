@@ -11,6 +11,7 @@ import type { AuctionItem } from "@/types/auction";
 import { clearAuthCookie } from "@/lib/auth";
 import {
   fetchAuctionsByIds,
+  fetchExpectedSales,
   fetchFavorites,
   fetchRecommendations,
   addFavorite,
@@ -27,6 +28,8 @@ import { AuctionDetailModal } from "@/components/AuctionDetailModal";
 import { RecommendCard, type LoanInfo } from "@/components/RecommendCard";
 import { CaseStateBadge } from "@/components/CaseStateBadge";
 import { BidCalendar } from "@/components/favorites-calendar/BidCalendar";
+import { SaleVerdict } from "@/components/favorites/SaleVerdict";
+import { readJeonseRatePct, readSafetyMargin, saleView, saveSafetyMargin, type SaleView } from "@/lib/expected-sale";
 import { FavoriteListTable, type FavoriteListSection } from "@/components/favorites/FavoriteListTable";
 import { formatWonShort, parseMoneyToWon } from "@/lib/investment-money";
 import { AppHeader, HEADER_BTN, HEADER_NAV_TRAILING, HEADER_TAB_ACTIVE } from "@/components/AppHeader";
@@ -231,6 +234,29 @@ export function FavoritesPageClient() {
 
   const isAdmin = profile?.role === "admin";
   const redevelopmentTab = useRedevelopmentTab(selectedItem?.id, isAdmin);
+
+  // 재개발 구역 안 물건의 예상 매도가와 안전마진 판단(관리자 전용). 마진은 만원 단위로 이 브라우저에 저장한다.
+  const [marginText, setMarginText] = useState("");
+  const [ratePct, setRatePct] = useState(126);
+  useEffect(() => {
+    setMarginText(readSafetyMargin());
+    setRatePct(readJeonseRatePct());
+  }, [selectedItem]);
+  const marginNumber = Number(marginText.replace(/,/g, ""));
+  const safetyMargin = marginText.trim() && Number.isFinite(marginNumber) && marginNumber >= 0 ? Math.round(marginNumber) : null;
+  const saleIds = Array.from(new Set([...favorites.map((x) => x.auctionId), ...recentIds])).sort();
+  const salesQuery = useQuery({
+    queryKey: ["favorite-expected-sales", saleIds, ratePct],
+    queryFn: () => fetchExpectedSales(saleIds.slice(0, 200), ratePct),
+    enabled: isAdmin && saleIds.length > 0 && (activeTab === "favorites" || activeTab === "recent"),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+  const saleRowById = new Map((salesQuery.data ?? []).map((row) => [row.id, row]));
+  const saleOf = (item: AuctionItem): SaleView | null => {
+    const row = saleRowById.get(item.id);
+    return row ? saleView(item, row, ratePct, safetyMargin) : null;
+  };
   const isConsultant = profile?.role === "consultant";
 
   useEffect(() => {
@@ -322,6 +348,7 @@ export function FavoritesPageClient() {
 
   function renderCard(item: AuctionItem, status?: string | null, viewed?: string) {
     const fav = favorites.find((f) => f.auctionId === item.id);
+    const sale = isAdmin ? saleOf(item) : null;
     return (
       <div key={item.id} className="space-y-1.5">
         {(status || viewed) && (
@@ -334,6 +361,12 @@ export function FavoritesPageClient() {
           <div className="flex items-start gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-[0.72rem] text-foreground">
             <Heart size={12} className="mt-0.5 shrink-0 fill-current text-primary" />
             <span className="line-clamp-2"><span className="font-semibold text-primary">메모</span> · {fav.memo}</span>
+          </div>
+        )}
+        {sale && (
+          <div className={`rounded-lg border px-3 py-2 text-[0.75rem] ${sale.verdict === "short" ? "border-amber-400 bg-amber-50" : "border-border bg-card"}`}>
+            <span className="mr-1.5 text-muted-foreground">예상 매도가</span>
+            <SaleVerdict view={sale} />
           </div>
         )}
         <RecommendCard
@@ -375,6 +408,7 @@ export function FavoritesPageClient() {
       <FavoriteListTable
         sections={sections}
         statusOf={statusOf}
+        saleOf={isAdmin ? saleOf : undefined}
         noteOf={noteOf}
         memoOf={(id) => favorites.find((f) => f.auctionId === id)?.memo}
         categoryOf={(id) => favorites.find((f) => f.auctionId === id)?.category}
@@ -387,6 +421,45 @@ export function FavoritesPageClient() {
           setSelectedItem(item);
         }}
       />
+    );
+  }
+
+  // 안전마진 입력과 충족/부족 건수(진행 중인 재개발 물건 기준).
+  function marginBar(items: AuctionItem[]) {
+    if (!isAdmin) return null;
+    const verdicts = items.map((item) => saleOf(item)?.verdict);
+    const count = (v: SaleView["verdict"]) => verdicts.filter((x) => x === v).length;
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs">
+        <label className="flex items-center gap-1.5 font-bold text-foreground">
+          안전마진
+          <input
+            inputMode="numeric"
+            value={marginText}
+            onChange={(e) => {
+              const next = e.target.value.replace(/[^\d]/g, "");
+              setMarginText(next);
+              saveSafetyMargin(next);
+            }}
+            placeholder="예: 4000"
+            className="w-24 rounded-md border border-border bg-card px-2 py-1 text-right text-sm tabular-nums"
+          />
+          만원
+        </label>
+        {salesQuery.isError ? (
+          <span className="text-destructive">예상 매도가를 불러오지 못했습니다. 새로고침해 주세요.</span>
+        ) : salesQuery.isFetching && !salesQuery.data ? (
+          <span className="text-muted-foreground">예상 매도가 계산 중...</span>
+        ) : safetyMargin != null ? (
+          <span className="flex items-center gap-2 font-semibold">
+            <span className="text-emerald-700">충족 {count("ok")}건</span>
+            <span className="text-amber-700">부족 {count("short")}건</span>
+            <span className="text-muted-foreground">자료 부족 {count("unknown")}건</span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">금액을 넣으면 예상 매도가 − 최저가가 그보다 작은 재개발 물건을 "마진 부족"으로 표시합니다.</span>
+        )}
+      </div>
     );
   }
 
@@ -557,6 +630,7 @@ export function FavoritesPageClient() {
               ))}
             </div>
 
+            {marginBar(visibleItems)}
             {favoriteView === "category" ? (
               layout === "list" ? (
                 renderList([{ key: "category", items: visibleItems }], (item) => doneLabel(item, dateGroups.today))
@@ -603,6 +677,7 @@ export function FavoritesPageClient() {
             <div className="rounded-xl border border-border bg-card px-6 py-16 text-center text-sm text-destructive">최근물건을 불러오지 못했습니다. 새로고침해 주세요.</div>
           ) : (
             <div className="space-y-3">
+              {marginBar(recentItems)}
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>이 브라우저에서 최근에 열어 본 순서입니다.</span>
                 <div className="flex items-center gap-2">

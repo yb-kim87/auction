@@ -6357,3 +6357,15 @@ export async function startAuctionResearch(
   if (!res.ok) throw new Error((await parseErrorMessage(res)) ?? "조사를 시작하지 못했습니다.");
   return readJsonResponse(res);
 }
+
+/** "내 물건"의 재개발 물건 예상 매도가 재료(관리자 전용, 저장된 조사 자료만 사용). */
+export async function fetchExpectedSales(ids: string[], ratePct: number): Promise<import("@/lib/expected-sale").ExpectedSaleRow[]> {
+  const res = await apiFetch(`${API_BASE}/redevelopment-research/auctions/expected-sale-batch`, {
+    method: "POST",
+    credentials: FETCH_CREDENTIALS,
+    headers: withJsonHeaders(),
+    body: JSON.stringify({ ids, ratePct }),
+  });
+  if (!res.ok) throw new Error((await parseErrorMessage(res)) ?? "예상 매도가를 불러오지 못했습니다.");
+  return readJsonResponse(res);
+}

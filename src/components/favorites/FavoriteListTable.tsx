@@ -2,10 +2,13 @@ import { Fragment, type ReactNode } from "react";
 import { Heart } from "lucide-react";
 import { formatWonShort } from "@/lib/investment-money";
 import type { AuctionItem } from "@/types/auction";
+import { SaleVerdict } from "@/components/favorites/SaleVerdict";
+import type { SaleView } from "@/lib/expected-sale";
 
 export type FavoriteListSection = { key: string; header?: ReactNode; items: AuctionItem[] };
 
 const COLS = "lg:grid lg:grid-cols-[6.5rem_minmax(16rem,1fr)_5rem_6rem_8rem_minmax(8rem,14rem)_2.5rem] lg:items-center lg:gap-3";
+const COLS_SALE = "lg:grid lg:grid-cols-[6.5rem_minmax(14rem,1fr)_4rem_4.5rem_7rem_14rem_minmax(6rem,11rem)_2.5rem] lg:items-center lg:gap-3";
 
 /** 관심물건·최근물건의 리스트 보기 — 한 화면에서 여러 물건을 비교하기 위한 한 줄 요약. */
 export function FavoriteListTable({
@@ -14,6 +17,7 @@ export function FavoriteListTable({
   categoryOf,
   statusOf,
   noteOf,
+  saleOf,
   isFavorite,
   favoriteBusy,
   onToggleFavorite,
@@ -24,15 +28,18 @@ export function FavoriteListTable({
   categoryOf: (id: string) => string | null | undefined;
   statusOf?: (item: AuctionItem) => string | null;
   noteOf?: (item: AuctionItem) => string;
+  /** 주면 "예상 매도가" 열이 생긴다. 구역 밖 물건은 null. */
+  saleOf?: (item: AuctionItem) => SaleView | null;
   isFavorite: (id: string) => boolean;
   favoriteBusy: boolean;
   onToggleFavorite: (id: string) => void;
   onOpen: (item: AuctionItem) => void;
 }) {
+  const cols = saleOf ? COLS_SALE : COLS;
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className={`hidden border-b border-border bg-secondary/40 px-3 py-2 text-[0.68rem] font-semibold text-muted-foreground ${COLS}`}>
-        <span>입찰일</span><span>물건</span><span className="text-right">전용(㎡)</span><span className="text-right">감정가</span><span className="text-right">최저가</span><span>분류 · 메모</span><span />
+      <div className={`hidden border-b border-border bg-secondary/40 px-3 py-2 text-[0.68rem] font-semibold text-muted-foreground ${cols}`}>
+        <span>입찰일</span><span>물건</span><span className="text-right">전용(㎡)</span><span className="text-right">감정가</span><span className="text-right">최저가</span>{saleOf && <span>예상 매도가 · 안전마진</span>}<span>분류 · 메모</span><span />
       </div>
       {sections.map((section) => (
         <Fragment key={section.key}>
@@ -46,6 +53,7 @@ export function FavoriteListTable({
             const category = categoryOf(item.id);
             const memo = memoOf(item.id);
             const favorite = isFavorite(item.id);
+            const sale = saleOf?.(item) ?? null;
             return (
               <div
                 key={item.id}
@@ -53,7 +61,7 @@ export function FavoriteListTable({
                 tabIndex={0}
                 onClick={() => onOpen(item)}
                 onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(item); }}
-                className={`relative cursor-pointer space-y-1 border-b border-border/70 px-3 py-2 pr-12 text-xs last:border-b-0 hover:bg-secondary/30 lg:space-y-0 lg:pr-3 ${COLS}`}
+                className={`relative cursor-pointer space-y-1 border-b border-border/70 px-3 py-2 pr-12 text-xs last:border-b-0 lg:space-y-0 lg:pr-3 ${sale?.verdict === "short" ? "border-l-4 border-l-amber-400 bg-amber-50/70 hover:bg-amber-100/60" : "hover:bg-secondary/30"} ${cols}`}
               >
                 <div className="tabular-nums">
                   <span className={status ? "text-muted-foreground" : "font-semibold text-foreground"}>{item.bidDate || "미정"}</span>
@@ -75,6 +83,9 @@ export function FavoriteListTable({
                   <span className={`font-bold ${sold ? "text-red-700" : "text-foreground"}`}>{price > 0 ? formatWonShort(price) : "-"}</span>
                   {pct != null && <span className="ml-1 text-[0.65rem] text-muted-foreground">{sold ? "낙찰 " : ""}{pct}%</span>}
                 </div>
+                {saleOf && (
+                  <div className="tabular-nums">{sale ? <><span className="text-muted-foreground lg:hidden">예상 매도가 </span><SaleVerdict view={sale} /></> : <span className="hidden text-muted-foreground lg:inline">-</span>}</div>
+                )}
                 <div className="min-w-0">
                   {category && <span className="mr-1.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium text-primary">{category}</span>}
                   {memo && <span className="text-[0.7rem] text-foreground" title={memo}>{memo}</span>}
