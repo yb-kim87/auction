@@ -1,5 +1,6 @@
 "use client";
 
+import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDislikes, fetchFavorites } from "@/lib/api";
@@ -18,7 +19,7 @@ import {
 const DEFAULT_ZONE_COLOR = "#7c3aed";
 /** 지도 라벨을 눌렀을 때 팝업에 보여 줄 한 건(경매·호가·실거래). */
 type MapPopupFact = { label: string; value: string; strong?: boolean };
-type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; changed?: boolean };
+type MapPopupRow = { kind: "auction" | "ask" | "trade"; title: string; facts?: MapPopupFact[]; lines: string[]; href?: string; auctionId?: string; sold?: boolean; off?: OffAuctionState | null };
 const KIND_LABEL = { auction: "경매", ask: "호가", trade: "실거래" } as const;
 const KIND_BG = { auction: "#1f2937", ask: "#16a34a", trade: "#eab308" } as const;
 
@@ -509,7 +510,7 @@ export function RedevelopmentEditMapView({
     const map = mapRef.current;
     const MAX_PER_KIND = 250;
     type Bounds = { getSouthWest: () => { getLat: () => number; getLng: () => number }; getNorthEast: () => { getLat: () => number; getLng: () => number } };
-    type Item = { key: string; kind: "auction" | "ask" | "trade"; lat: number; lng: number; top: string; text: string; badge?: string; tone?: "near" | "out"; sold?: boolean; changed?: boolean; value: number; selected: boolean; ids?: string[]; fav?: boolean; dislike?: boolean; row: MapPopupRow };
+    type Item = { key: string; kind: "auction" | "ask" | "trade"; lat: number; lng: number; top: string; text: string; badge?: string; tone?: "near" | "out"; sold?: boolean; off?: OffAuctionState | null; value: number; selected: boolean; ids?: string[]; fav?: boolean; dislike?: boolean; row: MapPopupRow };
     const tol = toleranceM;
     // 호가·실거래도 경매처럼 "근처"를 켜지 않으면 구역 경계 안(거리 0)만 보이고, 켜면 오차범위 안의 경계 밖(근처)까지 보인다.
     const within = (d: number | null) => d == null || (showNear ? d <= tol : d <= 0);
@@ -525,9 +526,9 @@ export function RedevelopmentEditMapView({
         const won = sold ? a.salePrice : a.minPrice || a.salePrice || a.appraisedValue;
         const pctBase = sold ? a.salePrice : a.minPrice;
         const pct = pctBase && a.appraisedValue ? Math.round((pctBase / a.appraisedValue) * 100) : null;
-        // 사건상태 "변경"은 다음 입찰일이 정해지지 않은 물건 — 파란색 "변경"으로 구분한다.
-        const changed = !sold && a.caseState?.trim() === "변경";
-        const kindText = sold ? "낙찰" : changed ? "변경" : "경매";
+        // 취하(회색)·변경(파랑)처럼 진행에서 빠진 물건은 상태 이름으로 구분한다.
+        const off = sold ? null : offAuctionState(a.caseState);
+        const kindText = sold ? "낙찰" : off ? off.label : "경매";
         items.push({
           key: `a:${a.id}`,
           kind: "auction",
@@ -536,7 +537,7 @@ export function RedevelopmentEditMapView({
           top: a.near ? `${kindText}·경계밖` : a.zoneIds.length === 0 ? `${kindText}·구역밖` : kindText,
           tone: a.near ? "near" : a.zoneIds.length === 0 ? "out" : undefined,
           sold,
-          changed,
+          off,
           badge: pct != null ? `${pct}%` : undefined,
           text: won ? formatManwon(won / 10000) : "-",
           value: won ? won / 10000 : Infinity,
@@ -546,11 +547,11 @@ export function RedevelopmentEditMapView({
           dislike: dislikeReasons.has(a.id),
           row: {
             kind: "auction",
-            title: `${sold ? "낙찰가" : changed ? "변경(입찰일 미정) · 최저가" : "경매 최저가"} ${won ? formatManwon(won / 10000) : "-"}${pct != null ? ` (감정가 대비 ${pct}%)` : ""}${a.near ? " · 구역 경계 밖 근처(구역일 가능성)" : a.zoneIds.length === 0 ? " · 구역 밖" : ""}`,
+            title: `${sold ? "낙찰가" : off ? `${off.note} · 최저가` : "경매 최저가"} ${won ? formatManwon(won / 10000) : "-"}${pct != null ? ` (감정가 대비 ${pct}%)` : ""}${a.near ? " · 구역 경계 밖 근처(구역일 가능성)" : a.zoneIds.length === 0 ? " · 구역 밖" : ""}`,
             lines: [`${a.auctionNo} · ${a.address}`, a.appraisedValue ? `감정가 ${formatManwon(a.appraisedValue / 10000)}` : ""].filter(Boolean),
             auctionId: a.id,
             sold,
-            changed,
+            off,
           },
         });
       }
@@ -617,7 +618,7 @@ export function RedevelopmentEditMapView({
     };
     // 구역 근처(경계 밖)는 진한 회색, 구역 밖(전체 보기)은 옅은 회색으로 구분한다.
     const colorsOf = (i: Item): readonly [string, string, number] =>
-      i.tone === "near" ? ["#6b7280", "#fff", 25] : i.tone === "out" ? ["#cbd5e1", "#334155", 5] : i.sold ? ["#b91c1c", "#fff", 30] : i.changed ? ["#2563eb", "#fff", 28] : COLORS[i.kind];
+      i.tone === "near" ? ["#6b7280", "#fff", 25] : i.tone === "out" ? ["#cbd5e1", "#334155", 5] : i.sold ? ["#b91c1c", "#fff", 30] : i.off ? [i.off.color, "#fff", i.off.ended ? 15 : 28] : COLORS[i.kind];
     const shown: Array<{ setMap: (m: KakaoMap | null) => void }> = [];
     type Projection = { containerPointFromCoords: (c: unknown) => { x: number; y: number } };
     const PRIORITY = { auction: 0, ask: 1, trade: 2 } as const;
@@ -1066,12 +1067,12 @@ export function RedevelopmentEditMapView({
               </div>
               <ul className="divide-y divide-border overflow-y-auto">
                 {popup.rows.map((r, idx) => (
-                  <li key={idx} className={`px-4 py-3 text-xs ${r.sold ? "border-l-4 border-l-red-700 bg-red-50" : r.changed ? "border-l-4 border-l-blue-600 bg-blue-50" : ""}`}>
+                  <li key={idx} className={`px-4 py-3 text-xs ${r.sold ? "border-l-4 border-l-red-700 bg-red-50" : r.off ? `border-l-4 ${r.off.ended ? "border-l-gray-500 bg-gray-100" : "border-l-blue-600 bg-blue-50"}` : ""}`}>
                     <div className="flex items-center gap-2">
-                      <span className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ background: r.sold ? "#b91c1c" : r.changed ? "#2563eb" : KIND_BG[r.kind] }}>
-                        {r.sold ? "낙찰" : r.changed ? "변경" : KIND_LABEL[r.kind]}
+                      <span className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ background: r.sold ? "#b91c1c" : r.off ? r.off.color : KIND_BG[r.kind] }}>
+                        {r.sold ? "낙찰" : r.off ? r.off.label : KIND_LABEL[r.kind]}
                       </span>
-                      <span className={`text-sm font-semibold ${r.sold ? "text-red-700" : r.changed ? "text-blue-700" : "text-foreground"}`}>{r.title}</span>
+                      <span className={`text-sm font-semibold ${r.sold ? "text-red-700" : r.off ? (r.off.ended ? "text-gray-600" : "text-blue-700") : "text-foreground"}`}>{r.title}</span>
                     </div>
                     {r.facts && (
                       <div className="mt-2 grid grid-cols-4 gap-1.5">

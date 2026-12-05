@@ -1,5 +1,6 @@
 "use client";
 
+import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink, MapPin, Calendar, Building2, History, Save, Trash2, Heart, ThumbsDown, Brain, Clock, FileText, Home, ChevronLeft, ChevronRight, ChevronDown, WalletCards, TrendingDown, ShieldCheck, CircleAlert, Copy, Check } from "lucide-react";
@@ -645,7 +646,7 @@ function ExpandableDetailField({
   );
 }
 
-function BidHistoryTimeline({ value, nextBidDate }: { value: string; nextBidDate?: string | null }) {
+function BidHistoryTimeline({ value, nextBidDate, offState }: { value: string; nextBidDate?: string | null; offState?: OffAuctionState | null }) {
   const rows = String(value ?? "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
   const dateKey = (text: string | null | undefined) => {
     const match = String(text ?? "").match(/((?:19|20)\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
@@ -653,7 +654,13 @@ function BidHistoryTimeline({ value, nextBidDate }: { value: string; nextBidDate
   };
   const nextDate = dateKey(nextBidDate);
   const matches = nextDate ? rows.map((row, index) => ({ row, index })).filter(({ row }) => dateKey(row) === nextDate && !/유찰|낙찰|매각|취하|취소|변경|정지/.test(row)) : [];
-  const currentIndex = matches.length === 1 ? matches[0].index : -1;
+  // 취하·변경 등으로 진행에서 빠진 사건은 "진행"으로 남은 차수를 현재 차수로 보이지 않게 하고 상태를 덧씌운다
+  // (사건상태만 먼저 갱신되고 진행 내역은 상세를 다시 수집하기 전까지 이전 내용이다).
+  const currentIndex = !offState && matches.length === 1 ? matches[0].index : -1;
+  const offIndex = offState && matches.length > 0 ? matches[matches.length - 1].index : -1;
+  const offTone = offState?.ended
+    ? { dot: "border-red-600 bg-red-100", box: "border border-red-300 bg-red-50 text-red-800", badge: "bg-red-700" }
+    : { dot: "border-blue-600 bg-blue-100", box: "border border-blue-300 bg-blue-50 text-blue-800", badge: "bg-blue-600" };
   if (rows.length === 0) {
     return <p className="text-[0.82rem] text-muted-foreground">입찰 진행 내역이 없습니다.</p>;
   }
@@ -663,13 +670,16 @@ function BidHistoryTimeline({ value, nextBidDate }: { value: string; nextBidDate
         {rows.map((row, index) => {
           const isLast = index === rows.length - 1;
           const isUpcoming = index === currentIndex;
+          const isOff = index === offIndex;
+          const text = isOff && offState ? row.replace("진행", offState.label) : row;
           return (
             <div key={`${row}-${index}`} className="relative flex gap-3 pb-3 last:pb-0">
               {!isLast && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-border" />}
-              <span className={`relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] ${isUpcoming ? "border-orange-600 bg-orange-100" : "border-slate-300 bg-white"}`} />
-              <div className={`min-w-0 flex-1 rounded-lg px-3 py-2 ${isUpcoming ? "border border-orange-300 bg-orange-50 text-orange-800" : "bg-secondary/35 text-foreground"}`}>
+              <span className={`relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] ${isOff ? offTone.dot : isUpcoming ? "border-orange-600 bg-orange-100" : "border-slate-300 bg-white"}`} />
+              <div className={`min-w-0 flex-1 rounded-lg px-3 py-2 ${isOff ? offTone.box : isUpcoming ? "border border-orange-300 bg-orange-50 text-orange-800" : "bg-secondary/35 text-foreground"}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`${isUpcoming ? "text-sm font-bold" : "text-[0.78rem] font-semibold"} leading-relaxed`}>{row}</span>
+                  <span className={`${isUpcoming || isOff ? "text-sm font-bold" : "text-[0.78rem] font-semibold"} leading-relaxed`}>{text}</span>
+                  {isOff && offState && <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white ${offTone.badge}`}>{offState.note}</span>}
                   {isUpcoming && <span className="ml-auto shrink-0 rounded-full bg-orange-600 px-2 py-0.5 text-[0.65rem] font-bold text-white">현재 차수</span>}
                 </div>
               </div>
@@ -677,6 +687,9 @@ function BidHistoryTimeline({ value, nextBidDate }: { value: string; nextBidDate
           );
         })}
       </div>
+      {offState && offIndex < 0 && (
+        <p className={`mt-2 rounded-lg px-3 py-2 text-sm font-bold ${offTone.box}`}>현재 상태: {offState.note}</p>
+      )}
     </div>
   );
 }
@@ -2148,6 +2161,8 @@ export function AuctionDetailModal({
         };
   const rights = rightsSummary(cachedAnalysis, false);
   const bidSchedule = bidDateSummary(form.bidDate, preview.caseState);
+  /** 낙찰 전에 취하·변경 등으로 빠진 사건 — 입찰일·진행 내역을 진행 중처럼 보이지 않게 한다. */
+  const offState = (salePrice ?? 0) > 0 ? null : offAuctionState(preview.caseState);
 
   const setField = (key: keyof UpdateAuctionPayload, value: string) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
@@ -3553,8 +3568,11 @@ export function AuctionDetailModal({
                             <div className="text-[0.82rem] font-medium text-foreground break-words min-w-0">
                               {field.key === "bidDate" ? (
                                 <>
-                                  {value}
-                                  {(/^\d+일 남음$/.test(bidSchedule.value) || bidSchedule.value === "오늘 입찰") && (
+                                  <span className={offState ? "text-muted-foreground line-through" : ""}>{value}</span>
+                                  {offState && (
+                                    <span className={`ml-2 inline-block rounded-md px-2 py-0.5 text-xs font-bold text-white ${offState.ended ? "bg-red-700" : "bg-blue-600"}`}>{offState.note}</span>
+                                  )}
+                                  {!offState && (/^\d+일 남음$/.test(bidSchedule.value) || bidSchedule.value === "오늘 입찰") && (
                                     <span className="ml-2 inline-block rounded-md bg-orange-50 px-2 py-0.5 text-xs font-bold text-orange-700">
                                       {bidSchedule.value === "오늘 입찰" ? "D-DAY" : `D-${bidSchedule.value.match(/^\d+/)?.[0]}`}
                                     </span>
@@ -3590,7 +3608,7 @@ export function AuctionDetailModal({
                               ) : field.key === "buildingRegistry" ? (
                                 <RegistryTable value={String(item.buildingRegistry ?? "")} />
                               ) : field.key === "bidInfo" ? (
-                                <BidHistoryTimeline value={String(item.bidInfo ?? "")} nextBidDate={preview.bidDate} />
+                                <BidHistoryTimeline value={String(item.bidInfo ?? "")} nextBidDate={preview.bidDate} offState={offState} />
                               ) : isExpandableDetailField(field.key) ? (
                                 <ExpandableDetailField
                                   label={field.label}
@@ -3777,11 +3795,11 @@ export function AuctionDetailModal({
             )}
 
             <div className="rounded-xl bg-card border border-border p-4 space-y-3">
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-100">
-                <Clock size={16} className="text-amber-500 shrink-0" />
+              <div className={`flex items-center gap-2 p-3 rounded-xl border ${offState ? (offState.ended ? "bg-red-50 border-red-200" : "bg-blue-50 border-blue-200") : "bg-amber-50 border-amber-100"}`}>
+                <Clock size={16} className={`shrink-0 ${offState ? (offState.ended ? "text-red-600" : "text-blue-600") : "text-amber-500"}`} />
                 <div>
-                  <p className="text-[0.72rem] font-semibold text-amber-700">다음 기일</p>
-                  <p className="text-[0.82rem] font-bold text-amber-800" style={{ fontFamily: "'Inter', sans-serif" }}>
+                  <p className={`text-[0.72rem] font-semibold ${offState ? (offState.ended ? "text-red-700" : "text-blue-700") : "text-amber-700"}`}>{offState ? offState.note : "다음 기일"}</p>
+                  <p className={`text-[0.82rem] font-bold ${offState ? "text-muted-foreground line-through" : "text-amber-800"}`} style={{ fontFamily: "'Inter', sans-serif" }}>
                     {preview.bidDate || "-"}
                   </p>
                 </div>
