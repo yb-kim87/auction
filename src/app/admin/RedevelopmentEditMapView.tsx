@@ -5,6 +5,7 @@ import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAuctionResearch, fetchDislikes, fetchFavorites } from "@/lib/api";
+import { analyzeZoneGap } from "./RedevelopmentEditResearchPanel";
 import type { RedevelopmentMapAuction, RedevelopmentPoint, RedevelopmentZone, ResearchMapPoints } from "@/lib/api";
 import { zoneStyle, ZONE_TYPE_LEGEND } from "@/lib/zone-stage-style";
 import {
@@ -509,8 +510,9 @@ export function RedevelopmentEditMapView({
           if (!t) return;
           const official = t.officialPrice.manwon;
           const jeonse = official != null ? Math.round(official * 1.26) : null;
-          const minManwon = t.minPrice ? Math.round(t.minPrice / 10000) : null;
-          const gap = jeonse != null && minManwon != null ? minManwon - jeonse : null;
+          // 구역갭은 조사 패널의 "예상 구역갭"과 같은 계산(실거래·호가 가중 평균)이고, 예상 매도가 = 추정 전세가 + 구역갭.
+          const zoneGap = analyzeZoneGap({ listings: res.listings ?? [], trades: res.trades ?? [], rate: 1.26 })?.gap ?? null;
+          const expectedSale = jeonse != null && zoneGap != null ? jeonse + zoneGap : null;
           const basisNote = t.officialPrice.basis === "ho" ? "" : " (추정)";
           setAuctionFacts((prev) => ({
             ...prev,
@@ -518,7 +520,8 @@ export function RedevelopmentEditMapView({
               { label: "전용", value: t.exclusiveArea != null ? `${t.exclusiveArea}㎡` : "정보 없음" },
               { label: `공시가${basisNote}`, value: official != null ? formatManwon(official) : "정보 없음" },
               { label: "전세가(126%)", value: jeonse != null ? formatManwon(jeonse) : "-" },
-              { label: "최저가대비 갭", value: gap != null ? `${gap < 0 ? "-" : ""}${formatManwon(Math.abs(gap))}` : "-", strong: true },
+              { label: "구역갭", value: zoneGap != null ? `${zoneGap < 0 ? "-" : ""}${formatManwon(Math.abs(zoneGap))}` : "자료 부족" },
+              { label: "예상 매도가", value: expectedSale != null ? formatManwon(expectedSale) : "-", strong: true },
             ],
           }));
         })
@@ -1120,7 +1123,7 @@ export function RedevelopmentEditMapView({
                       {r.juniorUnknown && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${JUNIOR_UNKNOWN_BADGE.className}`} title={JUNIOR_UNKNOWN_BADGE.title}>{JUNIOR_UNKNOWN_BADGE.label}</span>}
                     </div>
                     {(r.facts ?? (r.auctionId ? auctionFacts[r.auctionId] : undefined)) && (
-                      <div className="mt-2 grid grid-cols-4 gap-1.5">
+                      <div className={`mt-2 grid gap-1.5 ${(r.facts ?? (r.auctionId ? auctionFacts[r.auctionId] : undefined) ?? []).length > 4 ? "grid-cols-5" : "grid-cols-4"}`}>
                         {(r.facts ?? (r.auctionId ? auctionFacts[r.auctionId] : undefined) ?? []).map((f) => (
                           <div key={f.label} className={`rounded border px-2 py-1.5 text-center ${f.strong ? "border-blue-300 bg-blue-50" : "border-border bg-muted/40"}`}>
                             <div className="text-[10px] text-muted-foreground">{f.label}</div>

@@ -125,7 +125,7 @@ function estimateSaleFromListings({
 
 /** 구역별 예상 구역갭 — 실거래(갭 = 실매도 − 추정 전세가)와 현재 호가(갭 = (호가 − 추정 전세가) × 0.85, 미체결이라 보수적)를
  * 최근일수록 크게 가중해 평균한다. 공시가를 추정하지 못한 건은 제외한다. */
-function analyzeZoneGap({ listings, trades, rate }: { listings: ResearchListing[]; trades: ResearchTrade[]; rate: number }): { gap: number; tradeCount: number; listingCount: number } | null {
+export function analyzeZoneGap({ listings, trades, rate }: { listings: ResearchListing[]; trades: ResearchTrade[]; rate: number }): { gap: number; tradeCount: number; listingCount: number } | null {
   const daysSince = (value: string) => {
     const time = new Date(value.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3")).getTime();
     return Number.isFinite(time) ? Math.max(0, (Date.now() - time) / 86_400_000) : 365;
