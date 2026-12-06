@@ -15,6 +15,7 @@ export function FavoriteListTable({
   sections,
   memoOf,
   categoryOf,
+  zoneOf,
   statusOf,
   noteOf,
   saleOf,
@@ -26,6 +27,8 @@ export function FavoriteListTable({
   sections: FavoriteListSection[];
   memoOf: (id: string) => string | null | undefined;
   categoryOf: (id: string) => string | null | undefined;
+  /** 재개발 구역 이름(구역 안 물건만). 주면 물건 첫 줄에 보라색 뱃지로 보여 준다. */
+  zoneOf?: (id: string) => string | null | undefined;
   statusOf?: (item: AuctionItem) => string | null;
   noteOf?: (item: AuctionItem) => string;
   /** 주면 "예상 매도가" 열이 생긴다. 구역 밖 물건은 null. */
@@ -71,6 +74,7 @@ export function FavoriteListTable({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-semibold text-primary">{item.auctionNo}</span>
+                    {zoneOf?.(item.id) && <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[0.65rem] font-bold text-purple-700" title="재개발 구역">{zoneOf(item.id)}</span>}
                     <span className="text-[0.65rem] text-muted-foreground">{item.usage}{item.caseState ? ` · ${item.caseState}` : ""}</span>
                     {item.specialNote && <span className="text-[0.65rem] font-medium text-red-600">{item.specialNote}</span>}
                   </div>

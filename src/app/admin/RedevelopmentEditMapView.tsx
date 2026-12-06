@@ -4,7 +4,7 @@ import { JUNIOR_UNKNOWN_BADGE, opposableRisk, type OpposableRisk } from "@/lib/a
 import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchDislikes, fetchFavorites } from "@/lib/api";
+import { fetchAuctionResearch, fetchDislikes, fetchFavorites } from "@/lib/api";
 import type { RedevelopmentMapAuction, RedevelopmentPoint, RedevelopmentZone, ResearchMapPoints } from "@/lib/api";
 import { zoneStyle, ZONE_TYPE_LEGEND } from "@/lib/zone-stage-style";
 import {
@@ -494,6 +494,37 @@ export function RedevelopmentEditMapView({
   // 가격 라벨 레이어(재개발닷컴식) — 경매=감정가(파랑) / 매물=호가(초록) / 실거래(노랑).
   // 화면(+여유) 안의 라벨만 종류별 최대 MAX_PER_KIND개, 지도가 멈출 때(idle)마다 diff로 갱신한다.
   const [popup, setPopup] = useState<{ rows: MapPopupRow[] } | null>(null);
+  // 팝업에 뜬 우리 경매물건의 전용·공시가·전세가 — 저장된 조사 결과(내부 DB)를 팝업이 열릴 때 한 번 읽어 채운다.
+  const [auctionFacts, setAuctionFacts] = useState<Record<string, MapPopupFact[]>>({});
+  const auctionFactsRequested = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!popup) return;
+    for (const r of popup.rows) {
+      const id = r.auctionId;
+      if (!id || auctionFactsRequested.current.has(id)) continue;
+      auctionFactsRequested.current.add(id);
+      fetchAuctionResearch(id, toleranceM)
+        .then((res) => {
+          const t = res.target;
+          if (!t) return;
+          const official = t.officialPrice.manwon;
+          const jeonse = official != null ? Math.round(official * 1.26) : null;
+          const minManwon = t.minPrice ? Math.round(t.minPrice / 10000) : null;
+          const gap = jeonse != null && minManwon != null ? minManwon - jeonse : null;
+          const basisNote = t.officialPrice.basis === "ho" ? "" : " (추정)";
+          setAuctionFacts((prev) => ({
+            ...prev,
+            [id]: [
+              { label: "전용", value: t.exclusiveArea != null ? `${t.exclusiveArea}㎡` : "정보 없음" },
+              { label: `공시가${basisNote}`, value: official != null ? formatManwon(official) : "정보 없음" },
+              { label: "전세가(126%)", value: jeonse != null ? formatManwon(jeonse) : "-" },
+              { label: "최저가대비 갭", value: gap != null ? `${gap < 0 ? "-" : ""}${formatManwon(Math.abs(gap))}` : "-", strong: true },
+            ],
+          }));
+        })
+        .catch(() => auctionFactsRequested.current.delete(id));
+    }
+  }, [popup, toleranceM]);
   const autoPopupNonceRef = useRef<number | null>(null);
   const [showAuctions, setShowAuctions] = useState(true);
   // 경매물건 범위: 전체 / 진행중(낙찰가 없음) / 낙찰(낙찰가 있음) — 사용자 요청, 2026-10-25.
@@ -1088,9 +1119,9 @@ export function RedevelopmentEditMapView({
                       {r.risk && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${r.risk.className}`} title={r.risk.title}>{r.risk.label}</span>}
                       {r.juniorUnknown && <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${JUNIOR_UNKNOWN_BADGE.className}`} title={JUNIOR_UNKNOWN_BADGE.title}>{JUNIOR_UNKNOWN_BADGE.label}</span>}
                     </div>
-                    {r.facts && (
+                    {(r.facts ?? (r.auctionId ? auctionFacts[r.auctionId] : undefined)) && (
                       <div className="mt-2 grid grid-cols-4 gap-1.5">
-                        {r.facts.map((f) => (
+                        {(r.facts ?? (r.auctionId ? auctionFacts[r.auctionId] : undefined) ?? []).map((f) => (
                           <div key={f.label} className={`rounded border px-2 py-1.5 text-center ${f.strong ? "border-blue-300 bg-blue-50" : "border-border bg-muted/40"}`}>
                             <div className="text-[10px] text-muted-foreground">{f.label}</div>
                             <div className={`mt-0.5 text-sm font-bold ${f.strong ? "text-blue-700" : "text-foreground"}`}>{f.value}</div>
@@ -1109,7 +1140,10 @@ export function RedevelopmentEditMapView({
                           type="button"
                           className="font-semibold text-blue-600 hover:underline"
                           onClick={() => {
-                            onAuctionClickRef.current?.(r.auctionId as string);
+                            // 지도·목록을 그대로 두고 경매 상세는 별도 창으로 연다.
+                            const url = new URL("/admin/auction-popup", window.location.origin);
+                            url.searchParams.set("auctionId", r.auctionId as string);
+                            window.open(url.toString(), `auction-compare-${r.auctionId}`, "popup=yes,width=1500,height=960,resizable=yes,scrollbars=yes");
                             setPopup(null);
                           }}
                         >

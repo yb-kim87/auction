@@ -19,6 +19,7 @@ import {
   logoutUser,
   fetchMyBidPlans,
   fetchAssignments,
+  fetchRedevelopmentMapData,
   type FavoriteItem,
   type BidPlanWithAuction,
   type AuctionAssignment,
@@ -234,6 +235,25 @@ export function FavoritesPageClient() {
 
   const isAdmin = profile?.role === "admin";
   const redevelopmentTab = useRedevelopmentTab(selectedItem?.id, isAdmin);
+  // 리스트에 "어느 재개발 구역인지" 표시(관리자 전용) — 지도 데이터의 경매→구역 연결을 이름으로 바꿔 둔다.
+  const zoneMapQuery = useQuery({
+    queryKey: ["favorites-redev-zone-names"],
+    queryFn: fetchRedevelopmentMapData,
+    enabled: isAdmin && (activeTab === "favorites" || activeTab === "recent"),
+    staleTime: 5 * 60_000,
+  });
+  const zoneNamesByAuctionId = useMemo(() => {
+    const map = new Map<string, string>();
+    const data = zoneMapQuery.data;
+    if (!data) return map;
+    // 지도와 같은 기준 — 재개발닷컴 구역만 쓴다(숨긴 옛 구역 제외).
+    const nameById = new Map(data.zones.filter((z) => z.sourceDatasetId === "jaegebal").map((z) => [z.id, z.name] as const));
+    for (const a of data.auctions) {
+      const names = a.zoneIds.map((id) => nameById.get(id)).filter((n): n is string => !!n);
+      if (names.length > 0) map.set(a.id, names.join(", "));
+    }
+    return map;
+  }, [zoneMapQuery.data]);
 
   // 재개발 구역 안 물건의 예상 매도가와 안전마진 판단(관리자 전용). 마진은 만원 단위로 이 브라우저에 저장한다.
   const [marginText, setMarginText] = useState("");
@@ -412,6 +432,7 @@ export function FavoritesPageClient() {
         noteOf={noteOf}
         memoOf={(id) => favorites.find((f) => f.auctionId === id)?.memo}
         categoryOf={(id) => favorites.find((f) => f.auctionId === id)?.category}
+        zoneOf={isAdmin ? (id) => zoneNamesByAuctionId.get(id) : undefined}
         isFavorite={(id) => favoriteIds.has(id)}
         favoriteBusy={favoriteBusy}
         onToggleFavorite={(id) => void handleToggleFavorite(id, !favoriteIds.has(id))}

@@ -685,7 +685,12 @@ export function RedevelopmentEditTab() {
     const linkedZoneId = new URLSearchParams(window.location.search).get("zoneId");
     if (!linkedZoneId) return;
     zoneLinkOpened.current = true;
-    if (zones.some((z) => z.id === linkedZoneId)) setZonePopupId(linkedZoneId);
+    if (zones.some((z) => z.id === linkedZoneId)) {
+      // 구역 상세 팝업과 함께 지도도 그 구역으로 확대해서 보여준다.
+      setSelectedZoneId(linkedZoneId);
+      setZoneFocusNonce((value) => value + 1);
+      setZonePopupId(linkedZoneId);
+    }
   }, [zones]);
   const mapAuctions = useMemo(
     // 구·동 필터는 지도를 그 지역으로 옮기는 용도라 지도 위 경매 라벨은 구와 상관없이 전부 둔다(지도를 움직이면 다른 지역도 보인다).

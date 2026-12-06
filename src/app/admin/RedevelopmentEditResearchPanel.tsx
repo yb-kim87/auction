@@ -336,6 +336,7 @@ export function RedevelopmentEditResearchPanel({
   const topTableScrollRef = useRef<HTMLDivElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const tableScrollSpacerRef = useRef<HTMLDivElement>(null);
+  const tableHeadRef = useRef<HTMLTableSectionElement>(null);
 
   useEffect(() => setParams(loadParams()), []);
   const setParam = <K extends keyof Params>(k: K, v: Params[K]) =>
@@ -662,6 +663,30 @@ export function RedevelopmentEditResearchPanel({
       })
       .map((x) => x.r);
   }, [data, params, zoneId, relatedZoneAuctions, auctionPriceById, auctionBuiltYearById, auctionItemById, zoneGap, zoneGapNote]);
+
+  // 표 머리글 고정 — 표 래퍼가 가로 스크롤(overflow-x)이라 CSS sticky가 듣지 않아서,
+  // 세로로 스크롤되는 가장 가까운 부모의 위쪽 끝에 맞춰 머리글 칸을 직접 내려준다.
+  useEffect(() => {
+    const head = tableHeadRef.current;
+    const wrap = tableScrollRef.current;
+    if (!head || !wrap) return;
+    let scroller: HTMLElement | null = wrap.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const box = scroller;
+    const update = () => {
+      const table = head.parentElement as HTMLElement;
+      const offset = Math.max(0, Math.min(box.getBoundingClientRect().top - table.getBoundingClientRect().top, table.offsetHeight - head.offsetHeight * 2));
+      for (const th of Array.from(head.querySelectorAll("th"))) th.style.transform = offset > 0 ? `translateY(${offset}px)` : "";
+    };
+    box.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      box.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [rows.length, data?.zone?.id, data?.target?.id]);
 
   // 긴 표와 하단에 고정되는 가로 스크롤바의 위치를 동기화한다.
   useEffect(() => {
@@ -1099,10 +1124,10 @@ export function RedevelopmentEditResearchPanel({
                 <col className="w-[90px]" />
                 <col className="w-[220px]" />
               </colgroup>
-              <thead>
+              <thead ref={tableHeadRef}>
                 <tr className="bg-muted text-left text-muted-foreground">
                   {["분류", "주소", "거래일·확인일", "층·호", "전용(㎡)", "대지지분(㎡)", "연식", "방", "공시가", "전세가", "최저가/호가/실매도", "구역갭", "현전세", "중개사 · 연락처"].map((h, i) => (
-                    <th key={h} className="whitespace-nowrap px-2 py-2 text-center font-semibold">
+                    <th key={h} className="relative z-20 whitespace-nowrap bg-muted px-2 py-2 text-center font-semibold shadow-[0_1px_0_0_var(--border,#e5e7eb)]">
                       {h}
                     </th>
                   ))}
@@ -1289,8 +1314,16 @@ export function RedevelopmentEditResearchPanel({
                         </td>
                       </tr>
                       {open && r.listing && (r.group && r.group.length > 1 ? r.group : [r.listing]).map((l) => (
-                        <ListingDetail key={l.id} l={l} busy={detailBusy === l.articleNo} disabled={detailBusy != null} onFetchDetail={() => void runListingDetail(zoneId ?? data?.zone?.id, l.articleNo)} />
+                        <ListingDetail key={l.id} l={l} showBasis={!(r.group && r.group.length > 1)} busy={detailBusy === l.articleNo} disabled={detailBusy != null} onFetchDetail={() => void runListingDetail(zoneId ?? data?.zone?.id, l.articleNo)} />
                       ))}
+                      {/* 같은 호로 묶인 매물은 공시가 추정이 같은 줄 기준이라, 매물 사이에 끼우지 않고 맨 아래에 한 번만 보여준다. */}
+                      {open && r.listing && r.group && r.group.length > 1 && (
+                        <tr>
+                          <td colSpan={14} className="bg-muted/30 px-4 pb-3">
+                            <OfficialPriceBasis est={r.listing.officialPrice} floor={r.listing.floor} />
+                          </td>
+                        </tr>
+                      )}
                       {open && r.trade && <TradeDetail t={r.trade} naverHref={r.href !== MOLIT_RT_URL ? r.href : undefined} />}
                     </Fragment>
                   );
@@ -1359,7 +1392,7 @@ function OfficialPriceBasis({ est, floor }: { est: OfficialPriceEstimate; floor:
   );
 }
 
-function ListingDetail({ l, busy = false, disabled = false, onFetchDetail }: { l: ResearchListing; busy?: boolean; disabled?: boolean; onFetchDetail?: () => void }) {
+function ListingDetail({ l, showBasis = true, busy = false, disabled = false, onFetchDetail }: { l: ResearchListing; showBasis?: boolean; busy?: boolean; disabled?: boolean; onFetchDetail?: () => void }) {
   const kv = (label: string, value: string | number | null | undefined) =>
     value == null || value === "" ? null : (
       <div className="flex gap-2">
@@ -1430,7 +1463,7 @@ function ListingDetail({ l, busy = false, disabled = false, onFetchDetail }: { l
             </div>
           )}
         </div>
-        <OfficialPriceBasis est={l.officialPrice} floor={l.floor} />
+        {showBasis && <OfficialPriceBasis est={l.officialPrice} floor={l.floor} />}
         <a href={naverArticleUrl(l.articleNo)} target="_blank" rel="noreferrer" className="mt-2 mr-4 inline-block text-primary hover:underline">
           네이버 부동산 매물 페이지 열기 ↗
         </a>
