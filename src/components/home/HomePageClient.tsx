@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Heart, Calendar, SlidersHorizontal, Search, Wallet, X, LayoutGrid, List, ChevronDown } from "lucide-react";
+import { FilterPresetBar } from "@/components/home/FilterPresetBar";
 import type { AuctionItem, UserProfile } from "@/types/auction";
 import { dedupeStrategyTagsByLabel } from "@/types/auction";
 import { clearAuthCookie, getLoginRedirect } from "@/lib/auth";
@@ -387,6 +388,22 @@ function RecommendFilterModal({
   const [tradingMinCount, setTradingMinCount] = useState(filters.tradingMinCount);
   const contentRef = useRef<HTMLDivElement>(null);
   const backdropMouseDownRef = useRef(false);
+  // 지금 창에서 고른 조건(적용·즐겨찾기 저장에 함께 쓴다).
+  const current: RecommendFilters = {
+    city,
+    propType,
+    maxFailureRate,
+    favoritesOnly: filters.favoritesOnly,
+    progressStatus,
+    strategyLabel,
+    rightsKeyword,
+    rightsScope,
+    rightsOpposable,
+    minArea,
+    maxArea,
+    tradingYears,
+    tradingMinCount,
+  };
 
   return (
     <div
@@ -414,6 +431,12 @@ function RecommendFilterModal({
         <p className="text-[13px] text-muted-foreground mb-5">
           조건을 선택하면 추천 물건 리스트가 바로 필터링됩니다.
         </p>
+
+        {/* 저장 당시에 없던 항목은 기본값으로 채운다. */}
+        <FilterPresetBar<RecommendFilters>
+          current={current}
+          onApply={(saved) => onApply({ ...EMPTY_RECOMMEND_FILTERS, ...saved, favoritesOnly: false })}
+        />
 
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -592,23 +615,7 @@ function RecommendFilterModal({
           </button>
           <button
             type="button"
-            onClick={() =>
-              onApply({
-                city,
-                propType,
-                maxFailureRate,
-                favoritesOnly: filters.favoritesOnly,
-                progressStatus,
-                strategyLabel,
-                rightsKeyword,
-                rightsScope,
-                rightsOpposable,
-                minArea,
-                maxArea,
-                tradingYears,
-                tradingMinCount,
-              })
-            }
+            onClick={() => onApply(current)}
             className="px-5 py-2 text-sm font-semibold bg-primary text-primary-foreground rounded-sm hover:bg-accent transition-colors"
           >
             필터 적용
