@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RedevelopmentEditSelectedAuction } from "./RedevelopmentEditSelectedAuction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  fetchRedevelopmentMapData,
   fetchAuctionResearch,
   fetchAuctionsByIds,
   fetchListingDetailNow,
@@ -25,6 +26,8 @@ import {
   type ResearchTrade,
 } from "@/lib/api";
 import { zoneBusinessTypeLabel, zoneStyle } from "@/lib/zone-stage-style";
+import { zoneStageCautions } from "@/lib/zone-stage-cautions";
+import { ZoneStageCautionBox } from "@/components/ZoneStageCautionBox";
 
 const PARAMS_KEY = "redev-research-params";
 const PYEONG = 3.3058;
@@ -814,6 +817,13 @@ export function RedevelopmentEditResearchPanel({
   }, [data, params.ratePct, relatedZoneAuctions, auctionPriceById, auctionItemById]);
 
   // 경매물건 중 관심(★)으로 담아 둔 것은 이 표에서도 관심 표시를 한다(분류와 상관없이 관심목록에 있는 물건 전체).
+  // 물건 상세의 재개발 조사 탭: 구역 사업종류를 알아야 주의사항을 고를 수 있어, 구역 정보를 못 받은 화면에서는 직접 읽는다.
+  const zoneMetaQuery = useQuery({
+    queryKey: ["favorites-redev-zone-names"],
+    queryFn: fetchRedevelopmentMapData,
+    enabled: !zoneId && !resolveZone,
+    staleTime: 5 * 60_000,
+  });
   const favoritesQuery = useQuery({ queryKey: ["redev-favorites"], queryFn: fetchFavorites, staleTime: 30_000 });
   const favoriteIds = useMemo(() => new Set((favoritesQuery.data ?? []).map((f) => String(f.auctionId))), [favoritesQuery.data]);
   // 싫어요 한 경매물건(사유 포함)도 관심처럼 표에 표시한다.
@@ -898,7 +908,7 @@ export function RedevelopmentEditResearchPanel({
     <div className="border-t border-border bg-card p-4 space-y-3 text-xs">
       {!zoneId && data?.zone && (() => {
         const z = data.zone;
-        const full = resolveZone?.(z.id);
+        const full = resolveZone?.(z.id) ?? zoneMetaQuery.data?.zones.find((x) => x.id === z.id);
         const style = zoneStyle(full ?? { sourceKey: null, stage: z.stage, projectType: z.projectType } as Parameters<typeof zoneStyle>[0]);
         const typeLabel = full ? zoneBusinessTypeLabel(full).replace(/^사업종류 /, "") : null;
         const body = (
@@ -916,7 +926,8 @@ export function RedevelopmentEditResearchPanel({
             {onOpenZone && <span className="shrink-0 text-xs font-semibold text-primary">구역 상세 보기 ›</span>}
           </>
         );
-        return onOpenZone ? (
+        const cautions = full ? zoneStageCautions(zoneBusinessTypeLabel(full), full.stage) : [];
+        const header = onOpenZone ? (
           <button
             type="button"
             onClick={() => onOpenZone(z.id)}
@@ -927,6 +938,12 @@ export function RedevelopmentEditResearchPanel({
           </button>
         ) : (
           <div className="flex w-full items-center gap-2.5 rounded-md border border-border bg-muted/30 px-3.5 py-2.5">{body}</div>
+        );
+        return (
+          <>
+            {header}
+            <ZoneStageCautionBox cautions={cautions} />
+          </>
         );
       })()}
       <div className="flex flex-wrap items-center gap-3">

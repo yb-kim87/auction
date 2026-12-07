@@ -8,6 +8,7 @@ import { zoneBusinessTypeLabel, zoneStyle, isVirtualZone } from "@/lib/zone-stag
 import { STAGE_OPTION_GROUPS, TYPE_OPTION_GROUPS, ZoneOptionSelect } from "./ZoneOptionSelect";
 import { PROGRESS_STEPS, stageDisplayLabel, stagePosition } from "@/lib/zone-progress";
 import { zoneStageCautions } from "@/lib/zone-stage-cautions";
+import { ZoneStageCautionBox } from "@/components/ZoneStageCautionBox";
 import { RedevelopmentEditResearchPanel } from "./RedevelopmentEditResearchPanel";
 
 const EOK = 100_000_000;
@@ -56,17 +57,7 @@ function ZoneProgress({ zone }: { zone: RedevelopmentZone }) {
         </ol>
       )}
       {current != null && <div className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>추진 준비</span><span>준공</span></div>}
-      {cautions.length > 0 && (
-        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-          <p className="font-bold">단계별 주의사항</p>
-          <ul className="mt-1.5 space-y-2">
-            {cautions.map((caution) => <li key={caution.id}>
-              <span className="font-bold">{caution.title}</span>
-              <p className="mt-0.5 leading-relaxed">{caution.description} {caution.sourceUrl && <a href={caution.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">관련 기준</a>}</p>
-            </li>)}
-          </ul>
-        </div>
-      )}
+      <ZoneStageCautionBox cautions={cautions} className="mt-3" />
     </section>
   );
 }
