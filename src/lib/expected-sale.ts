@@ -2,7 +2,7 @@ import { offAuctionState } from "@/lib/auction-off-state";
 import type { AuctionItem } from "@/types/auction";
 
 /** 서버가 내려주는 예상 매도가 재료(금액은 만원). 구역 안 물건만 온다. */
-export type ExpectedSaleRow = { id: string; zoneId: string; zoneName: string; officialManwon: number | null; gapManwon: number | null; tradeCount: number; listingCount: number };
+export type ExpectedSaleRow = { id: string; zoneId: string; zoneName: string; badge?: string; officialManwon: number | null; gapManwon: number | null; tradeCount: number; listingCount: number };
 
 /** 목록에 보여 줄 판단. done=낙찰·취하·변경이라 판단하지 않음, unknown=자료 부족, none=마진 미설정. */
 export type SaleView = {
