@@ -174,21 +174,19 @@ export function FavoritesPageClient() {
     queryKey: ["favorites-items", bidPlanIds, assignmentIds, favoriteAuctionIds],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const res = await fetchRecommendations(undefined, { limit: 50, offset: 0 }, { favoritesOnly: true });
-      const favIds = new Set(res.items.map((item) => item.id));
-      const extraIds = new Set(
-        [...favoriteAuctionIds, ...bidPlanIds, ...assignmentIds].filter((id) => !favIds.has(id)),
-      );
-      const planOnlyIds = Array.from(extraIds);
-      if (planOnlyIds.length === 0) {
-        return { items: res.items, loanInfoByItemId: res.loanInfoByItemId ?? {} };
-      }
-      try {
-        const extra = await fetchAuctionsByIds(planOnlyIds);
-        return { items: [...res.items, ...extra], loanInfoByItemId: res.loanInfoByItemId ?? {} };
-      } catch {
-        return { items: res.items, loanInfoByItemId: res.loanInfoByItemId ?? {} };
-      }
+      // 관심물건과 그 밖의 물건(입찰계획·과제)을 동시에 읽는다. 최근물건 카드의 대출 정보도 함께 계산해 둔다.
+      const favSet = new Set(favoriteAuctionIds);
+      const otherIds = Array.from(new Set([...bidPlanIds, ...assignmentIds].filter((id) => !favSet.has(id))));
+      const loanIds = Array.from(new Set([...otherIds, ...readRecentAuctions().map((r) => r.id)]));
+      const [res, others] = await Promise.all([
+        fetchRecommendations(undefined, { limit: 100, offset: 0 }, { favoritesOnly: true, loanIds }),
+        otherIds.length > 0 ? fetchAuctionsByIds(otherIds).catch(() => []) : Promise.resolve([]),
+      ]);
+      // 승인 전이거나 100건을 넘어 빠진 관심물건만 추가로 읽는다.
+      const got = new Set(res.items.map((item) => item.id));
+      const missing = favoriteAuctionIds.filter((id) => !got.has(id));
+      const extra = missing.length > 0 ? await fetchAuctionsByIds(missing).catch(() => []) : [];
+      return { items: [...res.items, ...extra, ...others], loanInfoByItemId: res.loanInfoByItemId ?? {} };
     },
     // 핵심 목록(관심물건/입찰계획/과제제출)이 먼저 자리를 잡은 뒤에만 보강
     // 조회를 시작한다(기존 useEffect가 첫 단계 완료 후에만 두 번째 단계를

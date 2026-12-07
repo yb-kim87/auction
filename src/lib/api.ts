@@ -1534,6 +1534,7 @@ export type RecommendationFilters = {
   propType?: string[];
   maxFailureRate?: string;
   favoritesOnly?: boolean;
+  loanIds?: string[];
   progressStatus?: "all" | "active" | "ended";
   search?: string;
   /** 사용자에게 노출되는 전략 라벨(예: "경쟁이 적은 투자")로 필터링,
@@ -1606,6 +1607,7 @@ export async function fetchRecommendations(
     query.set("propType", filters.propType.join(","));
   if (filters?.maxFailureRate) query.set("maxFailureRate", filters.maxFailureRate);
   if (filters?.favoritesOnly) query.set("favoritesOnly", "true");
+  if (filters?.loanIds && filters.loanIds.length > 0) query.set("loanIds", filters.loanIds.slice(0, 200).join(","));
   if (filters?.progressStatus) query.set("progressStatus", filters.progressStatus);
   if (filters?.search) query.set("search", filters.search);
   if (filters?.strategyLabel && filters.strategyLabel.length > 0)
