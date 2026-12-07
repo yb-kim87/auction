@@ -309,7 +309,7 @@ export function FavoritesPageClient() {
       queryClient.setQueryData<FavoriteItem[]>(["favorites"], (prev = []) => {
         const withoutExisting = prev.filter((favorite) => favorite.auctionId !== auctionId);
         return next
-          ? [...withoutExisting, { auctionId, category: category?.trim() || null, memo: memo?.trim() || null }]
+          ? [...withoutExisting, { auctionId, category: category?.trim() || null, memo: memo == null ? prev.find((f) => f.auctionId === auctionId)?.memo ?? null : memo.trim() || null }]
           : withoutExisting;
       });
       return { previous };
@@ -804,6 +804,13 @@ export function FavoritesPageClient() {
         item={selectedItem}
         extraTab={redevelopmentTab}
         onClose={() => setSelectedItem(null)}
+        onSaved={(saved) => {
+          setSelectedItem(saved);
+          // 메모 등 수정한 값이 목록에도 바로 보이도록 다시 읽는다.
+          void queryClient.invalidateQueries({ queryKey: ["favorites"] });
+          void queryClient.invalidateQueries({ queryKey: ["favorites-items"] });
+          void queryClient.invalidateQueries({ queryKey: ["recent-auction-items"] });
+        }}
         editable={false}
         isAdmin={isAdmin}
         viewerRole={profile?.role ?? null}

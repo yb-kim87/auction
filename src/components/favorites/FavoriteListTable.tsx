@@ -41,7 +41,7 @@ export function FavoriteListTable({
   const cols = saleOf ? COLS_SALE : COLS;
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className={`hidden border-b border-border bg-secondary/40 px-3 py-2 text-[0.68rem] font-semibold text-muted-foreground ${cols}`}>
+      <div className={`sticky top-14 z-40 hidden border-b border-border bg-secondary/95 backdrop-blur px-3 py-2 text-[0.68rem] font-semibold text-muted-foreground shadow-sm ${cols}`}>
         <span>입찰일</span><span>물건</span><span className="text-right">전용(㎡)</span><span className="text-right">감정가</span><span className="text-right">최저가</span>{saleOf && <span>예상 매도가 · 안전마진</span>}<span>분류 · 메모</span><span />
       </div>
       {sections.map((section) => (
@@ -92,7 +92,7 @@ export function FavoriteListTable({
                 )}
                 <div className="min-w-0">
                   {category && <span className="mr-1.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-medium text-primary">{category}</span>}
-                  {memo && <span className="text-[0.7rem] text-foreground" title={memo}>{memo}</span>}
+                  {memo && <span className="line-clamp-3 break-words text-[0.7rem] text-foreground" title={memo}>{memo}</span>}
                 </div>
                 <button
                   type="button"

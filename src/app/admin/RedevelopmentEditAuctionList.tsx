@@ -280,6 +280,8 @@ export function RedevelopmentEditAuctionList({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [memoEditId, setMemoEditId] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
+  // 이 화면에서 저장한 물건 메모(목록 데이터를 다시 읽기 전까지 보여 준다).
+  const [savedMemos, setSavedMemos] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -357,7 +359,7 @@ export function RedevelopmentEditAuctionList({
     const list = baseRows.filter((r) => {
       const { item } = r;
       const zoneNames = (r.map?.zoneIds ?? []).map((z) => zoneNameById.get(z) ?? "");
-      const memo = favById.get(r.id)?.memo ?? "";
+      const memo = savedMemos[r.id] ?? r.item.memo ?? "";
       const isFav = favById.get(r.id)?.category === FAVORITE_CATEGORY;
       if (q && !`${item.auctionNo} ${item.address} ${item.court ?? ""} ${zoneNames.join(" ")} ${memo}`.toLowerCase().includes(q)) return false;
       if (dongValue && dongOf(item.address) !== dongValue) return false;
@@ -386,7 +388,7 @@ export function RedevelopmentEditAuctionList({
       if (vy == null) return -1;
       return (vx - vy) * sign;
     });
-  }, [baseRows, search, filters, dongValue, sort, zoneNameById, favById]);
+  }, [baseRows, search, filters, dongValue, sort, zoneNameById, favById, savedMemos]);
 
   async function refreshFavorites() {
     await queryClient.invalidateQueries({ queryKey: ["redev-favorites"] });
@@ -413,6 +415,7 @@ export function RedevelopmentEditAuctionList({
     try {
       const fav = favById.get(id);
       await addFavorite(id, fav?.category ?? FAVORITE_CATEGORY, memoDraft);
+      setSavedMemos((prev) => ({ ...prev, [id]: memoDraft.trim() }));
       await refreshFavorites();
       setMemoEditId(null);
     } catch (err) {
@@ -848,18 +851,18 @@ export function RedevelopmentEditAuctionList({
                         </div>
                       ) : (
                         <div className="text-xs">
-                          {fav?.memo ? (
-                            <div className="whitespace-pre-wrap break-words text-foreground leading-snug">{fav.memo}</div>
+                          {(savedMemos[id] ?? item.memo) ? (
+                            <div className="line-clamp-3 whitespace-pre-wrap break-words text-foreground leading-snug" title={savedMemos[id] ?? item.memo}>{savedMemos[id] ?? item.memo}</div>
                           ) : null}
                           <button
                             type="button"
                             onClick={() => {
                               setMemoEditId(id);
-                              setMemoDraft(fav?.memo ?? "");
+                              setMemoDraft(savedMemos[id] ?? item.memo ?? "");
                             }}
-                            className={`text-xs text-primary hover:underline ${fav?.memo ? "mt-1" : ""}`}
+                            className={`text-xs text-primary hover:underline ${(savedMemos[id] ?? item.memo) ? "mt-1" : ""}`}
                           >
-                            {fav?.memo ? "수정" : "+ 메모"}
+                            {(savedMemos[id] ?? item.memo) ? "수정" : "+ 메모"}
                           </button>
                         </div>
                       )}

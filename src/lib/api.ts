@@ -240,7 +240,7 @@ export async function addFavorite(auctionId: string, category?: string | null, m
   try {
     await http.post(`/favorites/${auctionId}`, {
       category: category?.trim() || null,
-      memo: memo?.trim() || null,
+      memo: memo == null ? null : memo.trim(),
     });
   } catch (err) {
     throw new Error(extractApiErrorMessage(err, "관심물건 등록에 실패했습니다."));

@@ -2200,15 +2200,19 @@ export function AuctionDetailModal({
     />
   );
 
-  const handleSave = async () => {
+  // 저장 성공 여부를 알려줘야(반환값) 호출하는 쪽(메모 인라인 편집 등)이 실패 시 편집 모드를 계속 열어 둘 수 있다
+  // — 전에는 실패해도 항상 성공한 것처럼 편집창을 닫아버려서, 저장이 안 됐는데도 사용자 눈에는 "메모가 사라짐"으로 보였다.
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true);
     setError("");
     try {
       const saved = await updateAuction(item.id, toPayload(form));
       setForm(toFormState(saved));
       onSaved?.(saved);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "저장에 실패했습니다.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -2369,7 +2373,8 @@ export function AuctionDetailModal({
     // 있게 하며, 해제는 선택창 안의 별도 동작으로 제공한다.
     setFavoritePickerOpen(true);
     setNewFavoriteCategory("");
-    setFavoriteMemoDraft(favoriteMemo ?? "");
+    // 관리자는 물건 메모와 관심 메모가 하나다.
+    setFavoriteMemoDraft(isAdmin ? String(form?.memo ?? "") : favoriteMemo ?? "");
     setFavoriteCategoryDraft(favoriteCategory ?? null);
     setFavoriteCategoriesLoading(true);
     try {
@@ -2400,7 +2405,18 @@ export function AuctionDetailModal({
     setFavoriteSaving(true);
     setError("");
     try {
-      await onToggleFavorite(true, favoriteCategoryDraft, favoriteMemoDraft.trim() || null);
+      if (isAdmin) {
+        // 고치지 않았으면 null로 보내 저장된 메모를 건드리지 않는다.
+        const next = favoriteMemoDraft.trim();
+        const changed = next !== String(form?.memo ?? "").trim();
+        await onToggleFavorite(true, favoriteCategoryDraft, changed ? next : null);
+        if (changed && item) {
+          setField("memo", next);
+          onSaved?.({ ...item, memo: next });
+        }
+      } else {
+        await onToggleFavorite(true, favoriteCategoryDraft, favoriteMemoDraft.trim() || null);
+      }
       setFavoritePickerOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "관심물건 처리에 실패했습니다.");
@@ -2594,9 +2610,9 @@ export function AuctionDetailModal({
           </div>
         </div>
 
-        {!editable && ((isFavorite && favoriteMemo) || isDisliked) && (
+        {!editable && ((!isAdmin && isFavorite && favoriteMemo) || isDisliked) && (
           <div className="border-b border-primary/15 bg-primary/[0.06] px-4 py-2.5 sm:px-5 space-y-1.5">
-            {isFavorite && favoriteMemo && (
+            {!isAdmin && isFavorite && favoriteMemo && (
               <div className="flex items-start gap-2">
                 <Heart size={14} className="mt-0.5 shrink-0 fill-current text-primary" />
                 <p className="text-xs text-foreground whitespace-pre-wrap break-words">
@@ -2644,6 +2660,9 @@ export function AuctionDetailModal({
                       placeholder="메모 입력"
                       className={`w-full ${LIST_TEXT} bg-input-background border border-border rounded-sm px-3 py-2 text-foreground resize-y focus:outline-none focus:ring-2 focus:ring-primary/20`}
                     />
+                    {error && (
+                      <p className="text-xs text-destructive">저장 실패: {error}</p>
+                    )}
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -2651,8 +2670,8 @@ export function AuctionDetailModal({
                         onClick={async () => {
                           setMemoInlineSaving(true);
                           try {
-                            await handleSave();
-                            setMemoInlineEditing(false);
+                            const ok = await handleSave();
+                            if (ok) setMemoInlineEditing(false);
                           } finally {
                             setMemoInlineSaving(false);
                           }
