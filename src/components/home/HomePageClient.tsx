@@ -1271,6 +1271,8 @@ export function HomePageClient() {
   // 실제보다 적어 보이는 착시가 없다(사용자 피드백, 2026-08-20).
   const totalCount = recommendationsQuery.data?.pages[0]?.total ?? 0;
   const loading = recommendationsQuery.isPending;
+  // 필터를 바꾸면 새 결과가 올 때까지 이전 목록이 남는다 — 그동안 "적용 중" 표시를 띄운다.
+  const applyingFilter = recommendationsQuery.isPlaceholderData && recommendationsQuery.isFetching;
   const loadingMore = recommendationsQuery.isFetchingNextPage;
   const hasMore = recommendationsQuery.hasNextPage ?? false;
   const loadError = recommendationsQuery.isError
@@ -1644,6 +1646,14 @@ export function HomePageClient() {
           </div>
         </div>
 
+        {applyingFilter && (
+          <div role="status" className="fixed left-1/2 top-1/2 z-[90] flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-xl">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground" />
+            필터 적용 중...
+          </div>
+        )}
+
+        <div className={applyingFilter ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"} aria-busy={applyingFilter}>
         {loading ? (
           <div className="text-center py-16 text-muted-foreground text-sm">추천 물건을 불러오는 중...</div>
         ) : loadError ? (
@@ -1710,6 +1720,7 @@ export function HomePageClient() {
             ) : null}
           </div>
         )}
+        </div>
       </main>
 
       <AuctionDetailModal
