@@ -39,8 +39,9 @@ export function FavoriteListTable({
   onOpen: (item: AuctionItem) => void;
 }) {
   const cols = saleOf ? COLS_SALE : COLS;
+  // overflow-hidden이면 고정 머리글이 이 상자를 기준으로 붙어 첫 줄을 가린다. clip은 스크롤 상자를 만들지 않는다.
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-clip rounded-xl border border-border bg-card">
       <div className={`sticky top-14 z-40 hidden border-b border-border bg-secondary/95 backdrop-blur px-3 py-2 text-[0.68rem] font-semibold text-muted-foreground shadow-sm ${cols}`}>
         <span>입찰일</span><span>물건</span><span className="text-right">전용(㎡)</span><span className="text-right">감정가</span><span className="text-right">최저가</span>{saleOf && <span>예상 매도가 · 안전마진</span>}<span>분류 · 메모</span><span />
       </div>
