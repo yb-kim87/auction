@@ -200,6 +200,7 @@ export function RecommendCard({
               <span className={`rounded-md border px-1.5 py-0.5 text-[0.62rem] font-bold ${bidTiming.className}`}>{bidTiming.label}</span>
               <span className={bidTiming.label === "입찰 종료" ? "text-red-600 font-medium" : ""}>{item.bidDate || "-"}</span>
             </span>
+            {item.views > 0 && <span title="탱크 수집 시점의 누적 조회수(관리자 전용)">조회 {item.views.toLocaleString("ko-KR")}</span>}
           </p>
         </div>
 

@@ -4,7 +4,7 @@ import { offAuctionState, type OffAuctionState } from "@/lib/auction-off-state";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { addRecentAuction } from "@/lib/recent-auctions";
 import { createPortal } from "react-dom";
-import { X, ExternalLink, MapPin, Calendar, Building2, History, Save, Trash2, Heart, ThumbsDown, Brain, Clock, FileText, Home, ChevronLeft, ChevronRight, ChevronDown, WalletCards, TrendingDown, ShieldCheck, CircleAlert, Copy, Check } from "lucide-react";
+import { X, ExternalLink, MapPin, Calendar, Building2, Eye, History, Save, Trash2, Heart, ThumbsDown, Brain, Clock, FileText, Home, ChevronLeft, ChevronRight, ChevronDown, WalletCards, TrendingDown, ShieldCheck, CircleAlert, Copy, Check } from "lucide-react";
 import type { AuctionAnalysisResult, AuctionItem, UpdateAuctionPayload, UserRole } from "@/types/auction";
 import { dedupeStrategyTagsByLabel } from "@/types/auction";
 import {
@@ -3845,6 +3845,7 @@ export function AuctionDetailModal({
                 { icon: <Calendar size={14} />, label: "입찰기일", value: preview.bidDate || "-" },
                 { icon: <WalletCards size={14} />, label: "감정가", value: appraisedValue > 0 ? fmtEok(appraisedValue) : "-" },
                 { icon: <WalletCards size={14} />, label: "최저 입찰가", value: minPrice > 0 ? `${fmtEok(minPrice)}${failureRate != null ? ` (${failureRate}%)` : ""}` : "-" },
+                ...(isAdmin ? [{ icon: <Eye size={14} />, label: "조회수 (수집 시점 누적)", value: (item.views ?? 0).toLocaleString("ko-KR") }] : []),
               ].map(({ icon, label, value }, i) => (
                 <div key={i} className="flex items-start gap-2.5">
                   <div className="w-4 h-4 flex items-center justify-center text-muted-foreground flex-shrink-0 mt-0.5">{icon}</div>

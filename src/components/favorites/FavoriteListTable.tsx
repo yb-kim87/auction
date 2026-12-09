@@ -77,6 +77,7 @@ export function FavoriteListTable({
                     <span className="font-semibold text-primary">{item.auctionNo}</span>
                     {zoneOf?.(item.id) && <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[0.65rem] font-bold text-purple-700" title="재개발 구역">{zoneOf(item.id)}</span>}
                     <span className="text-[0.65rem] text-muted-foreground">{item.usage}{item.caseState ? ` · ${item.caseState}` : ""}</span>
+                    {item.views > 0 && <span className="text-[0.65rem] font-semibold text-sky-700" title="수집 시점의 누적 조회수(관리자 전용)">조회 {item.views.toLocaleString("ko-KR")}</span>}
                     {item.specialNote && <span className="text-[0.65rem] font-medium text-red-600">{item.specialNote}</span>}
                   </div>
                   <p className="truncate text-[0.8rem] text-foreground" title={item.address}>{item.address}</p>

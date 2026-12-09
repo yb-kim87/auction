@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -121,6 +121,9 @@ type RecommendFilters = {
   rightsOpposable: boolean;
   minArea: string;
   maxArea: string;
+  /** 조회수 범위(관리자 전용). */
+  minViews: string;
+  maxViews: string;
   /** "N개년 실거래 개수" 필터(사용자 요청, 2026-08-10) — 예: 1개년+10
    * 이면 올해 실거래 건수가 10건 이상인 물건만. */
   tradingYears: string;
@@ -139,6 +142,8 @@ const EMPTY_RECOMMEND_FILTERS: RecommendFilters = {
   rightsOpposable: false,
   minArea: "",
   maxArea: "",
+  minViews: "",
+  maxViews: "",
   tradingYears: "",
   tradingMinCount: "",
 };
@@ -166,6 +171,8 @@ function toApiFilters(
   rightsOpposable?: boolean;
   minArea?: number;
   maxArea?: number;
+  minViews?: number;
+  maxViews?: number;
   tradingYears?: number;
   tradingMinCount?: number;
 } {
@@ -188,6 +195,8 @@ function toApiFilters(
     rightsOpposable: filters.rightsKeyword.length > 0 && filters.rightsOpposable ? true : undefined,
     minArea: filters.minArea ? Number(filters.minArea) || undefined : undefined,
     maxArea: filters.maxArea ? Number(filters.maxArea) || undefined : undefined,
+    minViews: filters.minViews ? Number(filters.minViews) : undefined,
+    maxViews: filters.maxViews ? Number(filters.maxViews) : undefined,
     // 두 값이 모두 있어야 서버가 실제로 필터링한다(둘 중 하나만 있으면
     // 무시) — 연도만 고르고 개수를 안 넣은 상태로 걸리지 않게.
     tradingYears:
@@ -364,6 +373,7 @@ function RecommendFilterModal({
   filters,
   strategyLabelOptions,
   canFilterRights,
+  canFilterViews,
   onClose,
   onApply,
 }: {
@@ -371,6 +381,7 @@ function RecommendFilterModal({
   strategyLabelOptions: string[];
   /** 임차인·등기 정보를 볼 수 있는 등급(컨설팅수강생 이상)만 권리분석 키워드 필터를 쓴다. */
   canFilterRights: boolean;
+  canFilterViews: boolean;
   onClose: () => void;
   onApply: (next: RecommendFilters) => void;
 }) {
@@ -384,6 +395,8 @@ function RecommendFilterModal({
   const [rightsOpposable, setRightsOpposable] = useState(filters.rightsOpposable);
   const [minArea, setMinArea] = useState(filters.minArea);
   const [maxArea, setMaxArea] = useState(filters.maxArea);
+  const [minViews, setMinViews] = useState(filters.minViews ?? "");
+  const [maxViews, setMaxViews] = useState(filters.maxViews ?? "");
   const [tradingYears, setTradingYears] = useState(filters.tradingYears);
   const [tradingMinCount, setTradingMinCount] = useState(filters.tradingMinCount);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -401,6 +414,8 @@ function RecommendFilterModal({
     rightsOpposable,
     minArea,
     maxArea,
+    minViews,
+    maxViews,
     tradingYears,
     tradingMinCount,
   };
@@ -518,6 +533,26 @@ function RecommendFilterModal({
             </div>
           )}
 
+          {canFilterViews && (
+            <div className="space-y-1.5">
+              <span className="text-muted-foreground text-[13px]">조회수 (관리자 전용)</span>
+              <div className="flex items-center gap-2">
+                {([["최소", minViews, setMinViews], ["최대", maxViews, setMaxViews]] as const).map(([label, value, setValue], index) => (
+                  <Fragment key={label}>
+                    {index === 1 && <span className="text-muted-foreground">~</span>}
+                    <input
+                      inputMode="numeric"
+                      value={value}
+                      onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))}
+                      placeholder={label}
+                      className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-card px-3 text-sm text-foreground"
+                    />
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          )}
+
           {canFilterRights && (
             <div className="space-y-1.5">
               <span className="text-muted-foreground text-[13px]">권리분석 키워드 (하나라도 포함)</span>
@@ -606,6 +641,8 @@ function RecommendFilterModal({
               setRightsOpposable(false);
               setMinArea("");
               setMaxArea("");
+              setMinViews("");
+              setMaxViews("");
               setTradingYears("");
               setTradingMinCount("");
             }}
@@ -1402,6 +1439,7 @@ export function HomePageClient() {
     (filters.strategyLabel.length > 0 ? 1 : 0) +
     (filters.rightsKeyword.length > 0 ? 1 : 0) +
     (filters.minArea || filters.maxArea ? 1 : 0) +
+    (isAdmin && (filters.minViews || filters.maxViews) ? 1 : 0) +
     (filters.tradingYears && filters.tradingMinCount ? 1 : 0);
 
   return (
@@ -1789,6 +1827,7 @@ export function HomePageClient() {
           filters={filters}
           strategyLabelOptions={strategyLabelOptions}
           canFilterRights={isAdmin || isConsultant || profile?.role === "consulting_student"}
+          canFilterViews={isAdmin}
           onClose={() => setShowFilterModal(false)}
           onApply={(next) => {
             setFilters(next);

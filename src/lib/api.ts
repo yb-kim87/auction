@@ -1549,6 +1549,8 @@ export type RecommendationFilters = {
   /** 전용면적(㎡) 범위 필터. */
   minArea?: number;
   maxArea?: number;
+  minViews?: number;
+  maxViews?: number;
   /** "N개년 실거래 개수" 필터(사용자 요청, 2026-08-10) — 예: 1개년+10
    * 이면 올해 실거래 건수가 10건 이상인 물건만. 항상 올해를 포함해
    * 직전 연도까지 합산한다(1~3). 하나만 지정하면 무시됨. */
@@ -1618,6 +1620,8 @@ export async function fetchRecommendations(
   if (filters?.rightsOpposable) query.set("rightsOpposable", "true");
   if (filters?.minArea != null) query.set("minArea", String(filters.minArea));
   if (filters?.maxArea != null) query.set("maxArea", String(filters.maxArea));
+  if (filters?.minViews != null) query.set("minViews", String(filters.minViews));
+  if (filters?.maxViews != null) query.set("maxViews", String(filters.maxViews));
   if (filters?.tradingYears != null) query.set("tradingYears", String(filters.tradingYears));
   if (filters?.tradingMinCount != null) query.set("tradingMinCount", String(filters.tradingMinCount));
   try {
