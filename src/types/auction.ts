@@ -37,6 +37,8 @@ export interface AuctionItem {
   /** 크롤링 출처 원본 링크. 관리자/컨설턴트에게만 내려온다(수강생 응답에는 없음). */
   link?: string;
   views: number;
+  /** 낙찰 당시 입찰자 수(관리자 추천 응답에만). */
+  bidderCount?: number | null;
   auctionNo: string;
   /** 담당 법원+계(예: "수원지방법원 9계"). 사건번호는 법원마다 겹칠 수 있어
    * 이 값으로 구분한다. */

@@ -124,6 +124,9 @@ type RecommendFilters = {
   /** 조회수 범위(관리자 전용). */
   minViews: string;
   maxViews: string;
+  /** 낙찰 물건 입찰자 수 범위(관리자 전용). */
+  minBidders: string;
+  maxBidders: string;
   /** "N개년 실거래 개수" 필터(사용자 요청, 2026-08-10) — 예: 1개년+10
    * 이면 올해 실거래 건수가 10건 이상인 물건만. */
   tradingYears: string;
@@ -144,6 +147,8 @@ const EMPTY_RECOMMEND_FILTERS: RecommendFilters = {
   maxArea: "",
   minViews: "",
   maxViews: "",
+  minBidders: "",
+  maxBidders: "",
   tradingYears: "",
   tradingMinCount: "",
 };
@@ -173,6 +178,8 @@ function toApiFilters(
   maxArea?: number;
   minViews?: number;
   maxViews?: number;
+  minBidders?: number;
+  maxBidders?: number;
   tradingYears?: number;
   tradingMinCount?: number;
 } {
@@ -197,6 +204,8 @@ function toApiFilters(
     maxArea: filters.maxArea ? Number(filters.maxArea) || undefined : undefined,
     minViews: filters.minViews ? Number(filters.minViews) : undefined,
     maxViews: filters.maxViews ? Number(filters.maxViews) : undefined,
+    minBidders: filters.minBidders ? Number(filters.minBidders) : undefined,
+    maxBidders: filters.maxBidders ? Number(filters.maxBidders) : undefined,
     // 두 값이 모두 있어야 서버가 실제로 필터링한다(둘 중 하나만 있으면
     // 무시) — 연도만 고르고 개수를 안 넣은 상태로 걸리지 않게.
     tradingYears:
@@ -397,6 +406,8 @@ function RecommendFilterModal({
   const [maxArea, setMaxArea] = useState(filters.maxArea);
   const [minViews, setMinViews] = useState(filters.minViews ?? "");
   const [maxViews, setMaxViews] = useState(filters.maxViews ?? "");
+  const [minBidders, setMinBidders] = useState(filters.minBidders ?? "");
+  const [maxBidders, setMaxBidders] = useState(filters.maxBidders ?? "");
   const [tradingYears, setTradingYears] = useState(filters.tradingYears);
   const [tradingMinCount, setTradingMinCount] = useState(filters.tradingMinCount);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -416,6 +427,8 @@ function RecommendFilterModal({
     maxArea,
     minViews,
     maxViews,
+    minBidders,
+    maxBidders,
     tradingYears,
     tradingMinCount,
   };
@@ -553,6 +566,28 @@ function RecommendFilterModal({
             </div>
           )}
 
+          {canFilterViews && (
+            <div className="space-y-1.5">
+              <span className="text-muted-foreground text-[13px]">낙찰 사례 · 입찰자 수 (관리자 전용)</span>
+              <div className="flex items-center gap-2">
+                {([["최소 (예: 1)", minBidders, setMinBidders], ["최대", maxBidders, setMaxBidders]] as const).map(([label, value, setValue], index) => (
+                  <Fragment key={label}>
+                    {index === 1 && <span className="text-muted-foreground">~</span>}
+                    <input
+                      inputMode="numeric"
+                      value={value}
+                      onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))}
+                      placeholder={label}
+                      className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-card px-3 text-sm text-foreground"
+                    />
+                  </Fragment>
+                ))}
+                <span className="text-sm text-muted-foreground">명</span>
+              </div>
+              <p className="text-xs text-muted-foreground">입력하면 낙찰 물건만 보여 줍니다. 이때 내 투자금 조건과 진행상태는 적용하지 않습니다.</p>
+            </div>
+          )}
+
           {canFilterRights && (
             <div className="space-y-1.5">
               <span className="text-muted-foreground text-[13px]">권리분석 키워드 (하나라도 포함)</span>
@@ -643,6 +678,8 @@ function RecommendFilterModal({
               setMaxArea("");
               setMinViews("");
               setMaxViews("");
+              setMinBidders("");
+              setMaxBidders("");
               setTradingYears("");
               setTradingMinCount("");
             }}
@@ -1440,6 +1477,7 @@ export function HomePageClient() {
     (filters.rightsKeyword.length > 0 ? 1 : 0) +
     (filters.minArea || filters.maxArea ? 1 : 0) +
     (isAdmin && (filters.minViews || filters.maxViews) ? 1 : 0) +
+    (isAdmin && (filters.minBidders || filters.maxBidders) ? 1 : 0) +
     (filters.tradingYears && filters.tradingMinCount ? 1 : 0);
 
   return (

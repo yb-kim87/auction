@@ -202,6 +202,13 @@ export function RecommendCard({
             </span>
             {item.views > 0 && <span title="탱크 수집 시점의 누적 조회수(관리자 전용)">조회 {item.views.toLocaleString("ko-KR")}</span>}
           </p>
+          {item.bidderCount != null && (item.salePrice ?? 0) > 0 && (
+            <p className="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-[0.72rem] font-bold text-red-700">
+              낙찰 {((item.salePrice as number) / 100_000_000).toFixed(2)}억
+              {item.appraisedValue > 0 && ` · 감정가의 ${Math.round(((item.salePrice as number) / item.appraisedValue) * 1000) / 10}%`}
+              {` · 입찰 ${item.bidderCount}명`}
+            </p>
+          )}
         </div>
 
         <div className="px-4 mt-2 min-h-[1.5rem] flex flex-wrap gap-1.5">
