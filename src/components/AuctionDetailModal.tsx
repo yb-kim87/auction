@@ -2485,6 +2485,11 @@ export function AuctionDetailModal({
             )}
             <CaseStateBadge caseState={preview.caseState} />
             {preview.isUpdated && <UpdatedBadge />}
+            {isAdmin && item && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-0.5 text-sm font-bold text-sky-800" title="수집 시점의 누적 조회수(관리자 전용)">
+                <Eye size={15} />조회 {(item.views ?? 0).toLocaleString("ko-KR")}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">

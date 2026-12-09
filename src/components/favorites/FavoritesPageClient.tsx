@@ -352,7 +352,7 @@ export function FavoritesPageClient() {
       <div key={item.id} className="space-y-1.5">
         {(status || viewed) && (
           <div className="flex items-center gap-2 text-[0.72rem]">
-            {status && <span className="rounded bg-gray-600 px-1.5 py-0.5 font-bold text-white">{status}</span>}
+            {status && <span className={`rounded px-1.5 py-0.5 font-bold text-white ${status === "낙찰" ? "bg-red-600" : "bg-gray-600"}`}>{status}</span>}
             {viewed && <span className="text-muted-foreground">{viewed}</span>}
           </div>
         )}

@@ -69,7 +69,7 @@ export function FavoriteListTable({
               >
                 <div className="tabular-nums">
                   <span className={status ? "text-muted-foreground" : "font-semibold text-foreground"}>{item.bidDate || "미정"}</span>
-                  {status && <span className="ml-1.5 inline-block rounded bg-gray-600 px-1.5 py-0.5 text-[0.65rem] font-bold text-white lg:ml-0 lg:mt-0.5">{status}</span>}
+                  {status && <span className={`ml-1.5 inline-block rounded px-1.5 py-0.5 text-[0.65rem] font-bold text-white lg:ml-0 lg:mt-0.5 lg:block lg:w-fit ${status === "낙찰" ? "bg-red-600" : "bg-gray-600"}`}>{status}</span>}
                   {note && <span className="block text-[0.65rem] text-muted-foreground">{note}</span>}
                 </div>
                 <div className="min-w-0">
