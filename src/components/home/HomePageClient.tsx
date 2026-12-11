@@ -1533,7 +1533,7 @@ export function HomePageClient() {
                 <input
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="주소, 사건번호로 검색..."
+                  placeholder="주소, 사건번호(1202, 타경1202)"
                   className="w-full h-9 pl-10 pr-4 border border-transparent text-sm focus:outline-none focus:border-primary/30 focus:ring-2 focus:ring-primary/10 transition-all"
                   style={{ background: "#F4F6F9", borderRadius: "0.5rem" }}
                 />

@@ -9,14 +9,11 @@ export function matchesAuctionNoFilter(
   const normalized = auctionNo.replace(/\s/g, "");
   if (!normalized) return false;
 
-  if (year && digits) {
-    const prefix = `${year}타경${digits}`;
-    return normalized.startsWith(prefix) || normalized.includes(prefix);
+  // 번호는 정확히 일치해야 한다(1202로 12028·21202는 나오지 않는다).
+  if (digits) {
+    return new RegExp(`${year || "\\d{4}"}타경${digits}(?!\\d)`).test(normalized);
   }
-  if (year) {
-    return normalized.startsWith(`${year}타경`) || normalized.startsWith(year);
-  }
-  return normalized.includes(`타경${digits}`) || normalized.includes(digits);
+  return normalized.startsWith(`${year}타경`) || normalized.startsWith(year);
 }
 
 export function formatAuctionNoFilterLabel(year: string, caseNo: string) {
