@@ -647,14 +647,58 @@ function ExpandableDetailField({
   );
 }
 
-function BidHistoryTimeline({ value, nextBidDate, offState }: { value: string; nextBidDate?: string | null; offState?: OffAuctionState | null }) {
-  const rows = String(value ?? "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
+type BidHistoryRow = { text: string; sub?: string };
+
+/** 저장된 진행 내역 줄을 탱크옥션 화면처럼 정리한다 — 차수는 기일(유찰·진행·매각)에만 1부터 순서대로 붙이고,
+ * 같은 날의 진행·매각은 한 줄(최저가 + 낙찰 결과)로 합치며, 매각결정기일·허가·지급기한 등은 차수 없이 보여 준다.
+ * (원본의 "N차"는 행 순번이라 첫 줄이 비고 낙찰 뒤 줄에도 번호가 붙었다.) */
+function normalizeBidHistory(value: string, appraisedValue?: number | null): BidHistoryRow[] {
+  const lines = String(value ?? "").split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
+  const parsed = lines.map((line) => {
+    const m = line.match(/^(?:\d+차\s+)?((?:19|20)\d{2}[-.]\d{1,2}[-.]\d{1,2})\s+(\S+)\s*(.*)$/);
+    return m ? { date: m[1], state: m[2], rest: m[3].trim(), line } : { date: "", state: "", rest: "", line };
+  });
+  const out: BidHistoryRow[] = [];
+  let round = 0;
+  for (let i = 0; i < parsed.length; i += 1) {
+    const row = parsed[i];
+    if (!row.date) {
+      out.push({ text: row.line });
+    } else if (row.state === "유찰" || row.state === "진행") {
+      round += 1;
+      const next = parsed[i + 1];
+      if (row.state === "진행" && next && next.date === row.date && next.state === "매각") {
+        const price = row.rest.match(/[\d,]+원/)?.[0];
+        const saleAmount = next.rest.match(/^[\d,]+원/)?.[0];
+        const extras = next.rest.match(/\(([^)]*)\)/)?.[1]?.split(/,\s+/).filter(Boolean) ?? [];
+        const saleWon = Number((saleAmount ?? "").replace(/\D/g, ""));
+        const pct = appraisedValue && saleWon > 0 ? ` (${((saleWon / appraisedValue) * 100).toFixed(2)}%)` : "";
+        out.push({
+          text: `${round}차 ${row.date} 매각${price ? ` · 최저가 ${price}` : ""}`,
+          sub: `낙찰가 ${saleAmount ?? "-"}${pct}${extras.length ? ` · ${extras.join(" · ")}` : ""}`,
+        });
+        i += 1;
+      } else {
+        out.push({ text: `${round}차 ${row.date} ${row.state}${row.rest ? ` ${row.rest}` : ""}` });
+      }
+    } else if (row.state === "매각") {
+      round += 1;
+      out.push({ text: `${round}차 ${row.line.replace(/^\d+차\s+/, "")}` });
+    } else {
+      out.push({ text: row.line.replace(/^\d+차\s+/, "") });
+    }
+  }
+  return out;
+}
+
+function BidHistoryTimeline({ value, nextBidDate, offState, appraisedValue }: { value: string; nextBidDate?: string | null; offState?: OffAuctionState | null; appraisedValue?: number | null }) {
+  const rows = normalizeBidHistory(value, appraisedValue);
   const dateKey = (text: string | null | undefined) => {
     const match = String(text ?? "").match(/((?:19|20)\d{2})\D+(\d{1,2})\D+(\d{1,2})/);
     return match ? `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}` : null;
   };
   const nextDate = dateKey(nextBidDate);
-  const matches = nextDate ? rows.map((row, index) => ({ row, index })).filter(({ row }) => dateKey(row) === nextDate && !/유찰|낙찰|매각|취하|취소|변경|정지/.test(row)) : [];
+  const matches = nextDate ? rows.map((row, index) => ({ row: row.text, index })).filter(({ row }) => dateKey(row) === nextDate && !/유찰|낙찰|매각|취하|취소|변경|정지/.test(row)) : [];
   // 취하·변경 등으로 진행에서 빠진 사건은 "진행"으로 남은 차수를 현재 차수로 보이지 않게 하고 상태를 덧씌운다
   // (사건상태만 먼저 갱신되고 진행 내역은 상세를 다시 수집하기 전까지 이전 내용이다).
   const currentIndex = !offState && matches.length === 1 ? matches[0].index : -1;
@@ -672,9 +716,9 @@ function BidHistoryTimeline({ value, nextBidDate, offState }: { value: string; n
           const isLast = index === rows.length - 1;
           const isUpcoming = index === currentIndex;
           const isOff = index === offIndex;
-          const text = isOff && offState ? row.replace("진행", offState.label) : row;
+          const text = isOff && offState ? row.text.replace("진행", offState.label) : row.text;
           return (
-            <div key={`${row}-${index}`} className="relative flex gap-3 pb-3 last:pb-0">
+            <div key={`${row.text}-${index}`} className="relative flex gap-3 pb-3 last:pb-0">
               {!isLast && <span className="absolute left-[7px] top-4 bottom-0 w-px bg-border" />}
               <span className={`relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] ${isOff ? offTone.dot : isUpcoming ? "border-orange-600 bg-orange-100" : "border-slate-300 bg-white"}`} />
               <div className={`min-w-0 flex-1 rounded-lg px-3 py-2 ${isOff ? offTone.box : isUpcoming ? "border border-orange-300 bg-orange-50 text-orange-800" : "bg-secondary/35 text-foreground"}`}>
@@ -683,6 +727,7 @@ function BidHistoryTimeline({ value, nextBidDate, offState }: { value: string; n
                   {isOff && offState && <span className={`ml-auto shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white ${offTone.badge}`}>{offState.note}</span>}
                   {isUpcoming && <span className="ml-auto shrink-0 rounded-full bg-orange-600 px-2 py-0.5 text-[0.65rem] font-bold text-white">현재 차수</span>}
                 </div>
+                {row.sub && <p className="mt-0.5 text-[0.78rem] font-bold leading-relaxed text-red-600">{row.sub}</p>}
               </div>
             </div>
           );
@@ -3636,7 +3681,7 @@ export function AuctionDetailModal({
                               ) : field.key === "buildingRegistry" ? (
                                 <RegistryTable value={String(item.buildingRegistry ?? "")} />
                               ) : field.key === "bidInfo" ? (
-                                <BidHistoryTimeline value={String(item.bidInfo ?? "")} nextBidDate={preview.bidDate} offState={offState} />
+                                <BidHistoryTimeline value={String(item.bidInfo ?? "")} nextBidDate={preview.bidDate} offState={offState} appraisedValue={item.appraisedValue} />
                               ) : isExpandableDetailField(field.key) ? (
                                 <ExpandableDetailField
                                   label={field.label}
