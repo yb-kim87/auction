@@ -660,6 +660,13 @@ function normalizeBidHistory(value: string, appraisedValue?: number | null): Bid
   });
   const out: BidHistoryRow[] = [];
   let round = 0;
+  // 최저가 뒤에 감정가 대비 비율(유찰율 기준)을 붙인다
+  const withRatio = (amount: string | undefined) => {
+    if (!amount) return amount;
+    const won = Number(amount.replace(/\D/g, ""));
+    if (!appraisedValue || !(won > 0)) return amount;
+    return `${amount} (${parseFloat(((won / appraisedValue) * 100).toFixed(1))}%)`;
+  };
   for (let i = 0; i < parsed.length; i += 1) {
     const row = parsed[i];
     if (!row.date) {
@@ -668,7 +675,7 @@ function normalizeBidHistory(value: string, appraisedValue?: number | null): Bid
       round += 1;
       const next = parsed[i + 1];
       if (row.state === "진행" && next && next.date === row.date && next.state === "매각") {
-        const price = row.rest.match(/[\d,]+원/)?.[0];
+        const price = withRatio(row.rest.match(/[\d,]+원/)?.[0]);
         const saleAmount = next.rest.match(/^[\d,]+원/)?.[0];
         const extras = next.rest.match(/\(([^)]*)\)/)?.[1]?.split(/,\s+/).filter(Boolean) ?? [];
         const saleWon = Number((saleAmount ?? "").replace(/\D/g, ""));
@@ -679,7 +686,7 @@ function normalizeBidHistory(value: string, appraisedValue?: number | null): Bid
         });
         i += 1;
       } else {
-        out.push({ text: `${round}차 ${row.date} ${row.state}${row.rest ? ` ${row.rest}` : ""}` });
+        out.push({ text: `${round}차 ${row.date} ${row.state}${row.rest ? ` ${row.rest.replace(/^[\d,]+원/, (a) => withRatio(a) ?? a)}` : ""}` });
       }
     } else if (row.state === "매각") {
       round += 1;
